@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* MUI owns colours and fonts (see src/theme.ts). Tailwind is only used for utility classes. */
+html, body { min-height: 100%; }
