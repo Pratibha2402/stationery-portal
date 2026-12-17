@@ -4,7 +4,7 @@ import type { Role } from './auth';
 export type NavItem = {
   label: string;
   href: string;
-  icon: 'dashboard' | 'requests' | 'approvals' | 'allRequests' | 'issue' | 'reports' | 'approvers' | 'emails' | 'items' | 'upload' | 'units' | 'categories' | 'admins';
+  icon: 'dashboard' | 'requests' | 'newRequest' | 'approvals' | 'allRequests' | 'issue' | 'reports' | 'approvers' | 'emails' | 'items' | 'upload' | 'units' | 'categories' | 'admins';
   description: string;       // shown on the dashboard card
   roles: Role[];            // visible when the user has ANY of these
   group: 'Main' | 'Admin';
@@ -12,7 +12,8 @@ export type NavItem = {
 
 export const NAV: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: 'dashboard', description: 'Overview', roles: ['USER'], group: 'Main' },
-  { label: 'My requests', href: '/requests', icon: 'requests', description: 'Raise a stationery request and track it', roles: ['USER'], group: 'Main' },
+  { label: 'New request', href: '/requests/new', icon: 'newRequest', description: 'Raise a new stationery request', roles: ['USER'], group: 'Main' },
+  { label: 'My requests', href: '/requests', icon: 'requests', description: 'Track your stationery requests', roles: ['USER'], group: 'Main' },
   { label: 'Approvals', href: '/approvals', icon: 'approvals', description: 'Requests waiting for your approval, and your past decisions', roles: ['HOD'], group: 'Main' },
   { label: 'Issue queue', href: '/admin/issue', icon: 'issue', description: 'Approved requests waiting for you to issue stock', roles: ['ADMIN'], group: 'Admin' },
   { label: 'Reports', href: '/admin/reports', icon: 'reports', description: 'Requests, item-wise issues, department-wise, stock and PO reports with Excel download', roles: ['ADMIN'], group: 'Admin' },

@@ -1,45 +1,68 @@
 'use client';
-import ClickableRow from '@/components/ClickableRow';
-import { useEffect, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  Box, Button, Chip, FormControlLabel, InputAdornment, MenuItem, Paper, Stack, Switch, Tab, Table, TableBody, TableCell, TableContainer,
-  TableHead, TablePagination, TableRow, Tabs, TextField, Typography,
-} from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, FormControlLabel, Stack, Switch, Tab, Tabs, Typography } from '@mui/material';
+import { type GridColDef } from '@mui/x-data-grid';
 import AddIcon from '@mui/icons-material/Add';
-import SearchIcon from '@mui/icons-material/Search';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
-import { StatusChip, fmtDate, STATUS } from './common';
+import AppGrid from '../AppGrid';
+import { StatusChip, STATUS } from './common';
 
-export type RequestRow = { id: number; no: string; status: string; requester: string; items: number; at: string | null; auto: boolean; attention: string };
+export type RequestRow = {
+  id: number; no: string; status: string; requester: string; dept: string; approver: string; items: number;
+  at: string | null; updated: string | null; auto: boolean; attention: string;
+};
 type Props = {
   mode: 'mine' | 'approvals' | 'admin';
   title: string; subtitle: string;
-  rows: RequestRow[]; total: number; page: number; pageSize: number;
-  status: string; q: string; attention: boolean; tab?: 'pending' | 'decided'; hideStatus?: boolean;
+  rows: RequestRow[]; capped: boolean; total: number;
+  attention?: boolean; tab?: 'pending' | 'decided';
 };
+const IST = { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' } as const;
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+const when = (v: unknown) => (v instanceof Date ? v.toLocaleString('en-IN', IST) : '');
 
-export default function RequestsList({ mode, title, subtitle, rows, total, page, pageSize, status, q, attention, tab, hideStatus }: Props) {
-  const router = useRouter(); const pathname = usePathname();
-  const [, start] = useTransition();
-  const [search, setSearch] = useState(q);
+export default function RequestsList({ mode, title, subtitle, rows, capped, total, attention = false, tab }: Props) {
+  const router = useRouter(); const pathname = usePathname(); const [, start] = useTransition();
+  const [onlyAttention, setOnlyAttention] = useState(attention);
+  const [pill, setPill] = useState('ALL');
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { ALL: rows.length };
+    for (const r of rows) c[r.status] = (c[r.status] ?? 0) + 1;
+    return c;
+  }, [rows]);
+  const shown = useMemo(() => {
+    const base = mode === 'admin' && onlyAttention ? rows.filter((r) => r.attention) : rows;
+    return pill === 'ALL' ? base : base.filter((r) => r.status === pill);
+  }, [rows, mode, onlyAttention, pill]);
 
-  const go = (n: { q?: string; status?: string; attention?: boolean; page?: number; tab?: string }) => {
-    const sp = new URLSearchParams();
-    const nq = n.q ?? search; const ns = n.status ?? status; const na = n.attention ?? attention; const nt = n.tab ?? tab;
-    if (nq) sp.set('q', nq); if (ns && ns !== 'all') sp.set('status', ns); if (na) sp.set('attention', '1'); if (nt && nt !== 'pending') sp.set('tab', nt);
-    if (n.page && n.page > 1) sp.set('page', String(n.page));
-    start(() => router.replace(`${pathname}${sp.size ? `?${sp}` : ''}`));
-  };
-  useEffect(() => {
-    if (search === q) return;
-    const t = setTimeout(() => go({ q: search, page: 1 }), 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  const columns = useMemo<GridColDef<RequestRow>[]>(() => {
+    const c: GridColDef<RequestRow>[] = [
+      { field: 'no', headerName: 'Request no.', minWidth: 150, flex: 0.9, renderCell: (p) => <Link href={`/requests/${p.row.id}`} style={{ color: 'inherit', fontWeight: 700 }}>{p.value as string}</Link> },
+      { field: 'at', headerName: 'Raised on', type: 'dateTime', minWidth: 170, flex: 0.9, valueGetter: (v: string | null) => (v ? new Date(v) : null), valueFormatter: when },
+    ];
+    if (mode !== 'mine') c.push({ field: 'requester', headerName: 'Requester', minWidth: 190, flex: 1, renderCell: (p) => (<Stack direction="row" sx={{ gap: 1.25, alignItems: 'center' }}><Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: 'primary.main' }}>{initials(String(p.value ?? ''))}</Avatar><span>{p.value as string}</span></Stack>) }, { field: 'dept', headerName: 'Department', minWidth: 150, flex: 0.9 });
+    if (mode !== 'approvals') c.push({ field: 'approver', headerName: 'HOD approver', minWidth: 160, flex: 0.9, valueFormatter: (v: string) => v || '—' });
+    c.push({ field: 'items', headerName: 'Items', type: 'number', width: 100, align: 'center', headerAlign: 'center', renderCell: (p) => <Chip size="small" variant="outlined" icon={<Inventory2OutlinedIcon />} label={p.value as number} /> });
+    c.push({
+      field: 'status', headerName: 'Status', type: 'singleSelect', minWidth: 200, flex: 1,
+      valueOptions: Object.entries(STATUS).map(([value, v]) => ({ value, label: v.text })),
+      renderCell: (p) => (
+        <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap', py: 0.5 }}>
+          <StatusChip status={p.row.status} />
+          {p.row.auto && <Chip size="small" variant="outlined" label="Auto-approved" />}
+          {p.row.attention && <Chip size="small" color="error" icon={<WarningAmberOutlinedIcon />} label={p.row.attention} />}
+        </Stack>
+      ),
+    });
+    c.push({ field: 'updated', headerName: 'Last updated', type: 'dateTime', minWidth: 170, flex: 0.9, valueGetter: (v: string | null) => (v ? new Date(v) : null), valueFormatter: when });
+    c.push({ field: 'go', headerName: '', width: 48, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true, renderCell: () => <ChevronRightIcon className="row-go" fontSize="small" sx={{ color: 'text.disabled', opacity: 0.5, transition: 'all .15s' }} /> });
+    return c;
+  }, [mode]);
 
-  const showStatus = !hideStatus && (mode !== 'approvals' || tab === 'decided');
   return (
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5, gap: 2, flexWrap: 'wrap' }}>
@@ -48,54 +71,22 @@ export default function RequestsList({ mode, title, subtitle, rows, total, page,
       </Stack>
 
       {mode === 'approvals' && (
-        <Tabs value={tab ?? 'pending'} onChange={(_, v) => go({ tab: v, page: 1 })} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={tab ?? 'pending'} onChange={(_, v) => start(() => router.replace(v === 'pending' ? pathname : `${pathname}?tab=${v}`))} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
           <Tab value="pending" label="Waiting for me" /><Tab value="decided" label="Decided by me" />
         </Tabs>
       )}
+      {mode === 'admin' && <FormControlLabel sx={{ mb: 1 }} control={<Switch checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />} label="Needs attention only" />}
+      {capped && <Alert severity="info" sx={{ mb: 1.5 }}>Showing the newest {rows.length} of {total} requests. Use Reports for the full history.</Alert>}
 
-      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <Box sx={{ display: 'grid', gap: 2, alignItems: 'center', gridTemplateColumns: { xs: '1fr', md: showStatus ? '2fr 1fr auto' : '1fr' } }}>
-          <TextField placeholder="Search by request number" value={search} onChange={(e) => setSearch(e.target.value)}
-            slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }, htmlInput: { maxLength: 30, 'aria-label': 'Search requests' } }} />
-          {showStatus && (
-            <TextField select label="Status" value={status} onChange={(e) => go({ status: e.target.value, page: 1 })}>
-              <MenuItem value="all">All</MenuItem>
-              {Object.entries(STATUS).map(([k, v]) => <MenuItem key={k} value={k}>{v.text}</MenuItem>)}
-            </TextField>
-          )}
-          {mode === 'admin' && <FormControlLabel control={<Switch checked={attention} onChange={(e) => go({ attention: e.target.checked, page: 1 })} />} label="Needs attention" />}
-        </Box>
-      </Paper>
+      <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
+        {[['ALL', 'All'], ...Object.entries(STATUS).map(([k, v]) => [k, v.text])].filter(([k]) => k === 'ALL' || counts[k!]).map(([k, label]) => (
+          <Chip key={k} clickable onClick={() => setPill(k!)} color={pill === k ? 'primary' : 'default'} variant={pill === k ? 'filled' : 'outlined'}
+            label={`${label} · ${counts[k!] ?? 0}`} sx={{ fontWeight: 600 }} />
+        ))}
+      </Stack>
 
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Request no.</TableCell><TableCell>Raised on</TableCell>{mode !== 'mine' && <TableCell>Requester</TableCell>}
-              <TableCell align="right">Items</TableCell><TableCell>Status</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((r) => (
-              <ClickableRow key={r.id} href={`/requests/${r.id}`} sx={{ '& td': { py: 1 } }}>
-                <TableCell sx={{ fontWeight: 600 }}><Link href={`/requests/${r.id}`} style={{ color: 'inherit' }}>{r.no}</Link></TableCell>
-                <TableCell>{fmtDate(r.at)}</TableCell>
-                {mode !== 'mine' && <TableCell>{r.requester}</TableCell>}
-                <TableCell align="right">{r.items}</TableCell>
-                <TableCell>
-                  <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <StatusChip status={r.status} />
-                    {r.auto && <Chip size="small" variant="outlined" label="Auto-approved" />}
-                    {r.attention && <Chip size="small" color="error" icon={<WarningAmberOutlinedIcon />} label={r.attention} />}
-                  </Stack>
-                </TableCell>
-              </ClickableRow>
-            ))}
-            {!rows.length && <TableRow><TableCell colSpan={5}><Box sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>Nothing to show.</Box></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-        <TablePagination component="div" count={total} page={page - 1} rowsPerPage={pageSize} rowsPerPageOptions={[pageSize]} onPageChange={(_, p) => go({ page: p + 1 })} />
-      </TableContainer>
+      <AppGrid rows={shown} columns={columns} rowHref={(r) => `/requests/${r.id}`} csvName={title.toLowerCase().replace(/\s+/g, '-')} emptyText="No requests to show."
+        initialState={{ sorting: { sortModel: [{ field: 'at', sort: 'desc' }] }, columns: { columnVisibilityModel: { updated: false, dept: false } } }} />
     </>
   );
 }

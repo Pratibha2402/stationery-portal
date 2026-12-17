@@ -1,4 +1,6 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from './AppGrid';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -31,6 +33,19 @@ export default function AdminUsers({ rows, add, remove }: Props) {
     else setMsg({ severity: 'error', text: r.error });
   }
 
+  const columns: GridColDef<AdminRow>[] = [
+    { field: 'empNo', headerName: 'Emp no', width: 120 },
+    { field: 'name', headerName: 'Name', minWidth: 200, flex: 1 },
+    { field: 'dept', headerName: 'Department', minWidth: 180, flex: 1 },
+    { field: 'grade', headerName: 'Grade', width: 100 },
+    { field: 'actions', headerName: '', width: 80, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true,
+      renderCell: (p) => (
+        <IconButton size="small" aria-label={`Remove ${p.row.name}`} disabled={busy || p.row.isMe} title={p.row.isMe ? 'You cannot remove yourself' : 'Remove admin access'}
+          onClick={() => window.confirm(`Remove admin access for ${p.row.name}?`) && run(() => remove(p.row.roleId), 'Admin removed')}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      ) },
+  ];
   return (
     <>
       <Typography variant="h5" sx={{ mb: 2 }}>Admin users</Typography>
@@ -47,35 +62,12 @@ export default function AdminUsers({ rows, add, remove }: Props) {
         </Stack>
       </Paper>
 
-      <TableContainer component={Paper}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Emp no</TableCell><TableCell>Name</TableCell><TableCell>Department</TableCell><TableCell>Grade</TableCell>
-              <TableCell align="right" />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.roleId} hover>
-                <TableCell>{r.empNo}</TableCell><TableCell>{r.name}</TableCell><TableCell>{r.dept}</TableCell><TableCell>{r.grade}</TableCell>
-                <TableCell align="right">
-                  <IconButton size="small" aria-label={`Remove ${r.name}`} disabled={busy || r.isMe}
-                    title={r.isMe ? 'You cannot remove yourself' : 'Remove admin access'}
-                    onClick={() => window.confirm(`Remove admin access for ${r.name}?`) && run(() => remove(r.roleId), 'Admin removed')}>
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <AppGrid rows={rows} columns={columns} getRowId={(r) => r.roleId} csvName="admins" emptyText="No direct admins." />
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
         Lists people given admin directly. Anyone who is admin through their department role is not shown here.
       </Typography>
 
-      <Snackbar open={!!msg} autoHideDuration={4000} onClose={() => setMsg(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Snackbar open={!!msg} autoHideDuration={4000} onClose={() => setMsg(null)}>
         {msg ? <Alert severity={msg.severity} onClose={() => setMsg(null)} variant="filled">{msg.text}</Alert> : undefined}
       </Snackbar>
     </>

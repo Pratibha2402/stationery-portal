@@ -344,7 +344,7 @@ export async function listItems(p: ListParams) {
   if (p.status === 'low') parts.push(Sequelize.literal('"AVAILABLE_QTY" > 0 AND "AVAILABLE_QTY" <= "REORDER_LEVEL"'));
   const where = { [Op.and]: parts } as never;
   const total = await ItemMaster.count({ where });
-  const rows = await ItemMaster.findAll({ where, order: [['itemCode', 'ASC']], limit: PAGE_SIZE, offset: (p.page - 1) * PAGE_SIZE });
+  const rows = await ItemMaster.findAll({ where, order: [['itemCode', 'ASC']], limit: 5000 });
   const [units, cats] = await Promise.all([
     rows.length ? UnitMaster.findAll({ where: { unitId: { [Op.in]: [...new Set(rows.map((r) => r.unitId))] } } }) : Promise.resolve([]),
     rows.some((r) => r.categoryId) ? ItemCategory.findAll({ where: { categoryId: { [Op.in]: [...new Set(rows.map((r) => r.categoryId).filter((x): x is number => !!x))] } } }) : Promise.resolve([]),
@@ -353,7 +353,9 @@ export async function listItems(p: ListParams) {
   const cm = new Map(cats.map((c) => [c.categoryId, c.categoryName]));
   return {
     total,
+    capped: total > rows.length,
     rows: rows.map((r) => ({
+      updated: r.updatedAt ? new Date(r.updatedAt).toISOString() : null,
       id: r.itemId, code: r.itemCode, name: r.itemName, category: r.categoryId ? cm.get(r.categoryId) ?? '' : '', unit: um.get(r.unitId) ?? '',
       qty: r.availableQty, reorder: r.reorderLevel, active: r.isActive === 1, hasImage: !!r.imagePath, v: r.updatedAt ? new Date(r.updatedAt).getTime() : 0,
     })),

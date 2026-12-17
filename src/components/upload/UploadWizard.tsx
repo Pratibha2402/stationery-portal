@@ -1,4 +1,6 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from '../AppGrid';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,6 +23,20 @@ type Props = {
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '');
 const STATUS_COLOR = { COMMITTED: 'success', VALIDATED: 'info', FAILED: 'error' } as const;
+
+const uploadCols: GridColDef<RecentUpload>[] = [
+  { field: 'id', headerName: '#', type: 'number', width: 80 },
+  { field: 'file', headerName: 'File', minWidth: 200, flex: 1.2 },
+  { field: 'by', headerName: 'By', minWidth: 140, flex: 0.8 },
+  { field: 'at', headerName: 'When', type: 'dateTime', minWidth: 170, valueGetter: (v: string | null) => (v ? new Date(v) : null), valueFormatter: (v: Date | null) => (v ? v.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '') },
+  { field: 'total', headerName: 'Rows', type: 'number', width: 90 },
+  { field: 'status', headerName: 'Status', type: 'singleSelect', valueOptions: ['VALIDATED', 'FAILED', 'IMPORTED'], minWidth: 190,
+    renderCell: (p) => <Chip size="small" label={p.row.status === 'VALIDATED' ? 'Not imported' : p.row.status === 'FAILED' ? `${p.row.failed} row(s) with errors` : 'Imported'} color={STATUS_COLOR[p.row.status as keyof typeof STATUS_COLOR] ?? 'default'} variant="outlined" /> },
+  { field: 'actions', headerName: '', width: 100, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true,
+    renderCell: (p) => (p.row.status === 'FAILED'
+      ? <Button size="small" color="inherit" href={apiUrl(`/api/uploads/${p.row.id}/errors`)}>Errors</Button>
+      : <Button size="small" color="inherit" href={apiUrl(`/api/uploads/${p.row.id}/file`)}>File</Button>) },
+];
 
 export default function UploadWizard({ recent, check, run }: Props) {
   const router = useRouter();
@@ -128,25 +144,7 @@ export default function UploadWizard({ recent, check, run }: Props) {
       )}
 
       <Typography variant="subtitle1" sx={{ mb: 1 }}>Recent uploads</Typography>
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead><TableRow><TableCell>#</TableCell><TableCell>File</TableCell><TableCell>By</TableCell><TableCell>When</TableCell><TableCell align="right">Rows</TableCell><TableCell>Status</TableCell><TableCell /></TableRow></TableHead>
-          <TableBody>
-            {recent.map((u) => (
-              <TableRow key={u.id}>
-                <TableCell>{u.id}</TableCell><TableCell>{u.file}</TableCell><TableCell>{u.by}</TableCell><TableCell>{fmt(u.at)}</TableCell>
-                <TableCell align="right">{u.total}</TableCell>
-                <TableCell><Chip size="small" label={u.status === 'VALIDATED' ? 'Not imported' : u.status === 'FAILED' ? `${u.failed} row(s) with errors` : 'Imported'} color={STATUS_COLOR[u.status as keyof typeof STATUS_COLOR] ?? 'default'} variant="outlined" /></TableCell>
-                <TableCell align="right">
-                  {u.status === 'FAILED' && <Button size="small" color="inherit" href={apiUrl(`/api/uploads/${u.id}/errors`)}>Errors</Button>}
-                  {u.status !== 'FAILED' && <Button size="small" color="inherit" href={apiUrl(`/api/uploads/${u.id}/file`)}>File</Button>}
-                </TableCell>
-              </TableRow>
-            ))}
-            {!recent.length && <TableRow><TableCell colSpan={7}><Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>No uploads yet.</Box></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <AppGrid rows={recent} columns={uploadCols} csvName="uploads" emptyText="No uploads yet." initialState={{ sorting: { sortModel: [{ field: 'id', sort: 'desc' }] } }} />
     </>
   );
 }

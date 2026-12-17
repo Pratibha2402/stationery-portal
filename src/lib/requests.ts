@@ -32,7 +32,7 @@ async function history(t: Transaction, requestId: number, action: HistoryAction,
   await RequestHistory.create({ requestId, action, fromStatus: from, toStatus: to, actionBy: by, remarks: remarks || null }, { transaction: t });
 }
 
-type LineView = { itemId: number; code: string; name: string; unit: string; qty: number; approved: number | null; remarks: string; available: number };
+type LineView = { itemId: number; code: string; name: string; unit: string; qty: number; approved: number | null; remarks: string; available: number; hasImage: boolean; v: number };
 
 async function loadLines(requestId: number, t?: Transaction): Promise<LineView[]> {
   const lines = await StationeryRequestItem.findAll({ where: { requestId }, order: [['requestItemId', 'ASC']], transaction: t });
@@ -42,7 +42,7 @@ async function loadLines(requestId: number, t?: Transaction): Promise<LineView[]
   const im = new Map(items.map((i) => [i.itemId, i])); const um = new Map(units.map((u) => [u.unitId, u.unitCode]));
   return lines.map((l) => {
     const i = im.get(l.itemId);
-    return { itemId: l.itemId, code: i?.itemCode ?? '?', name: i?.itemName ?? '?', unit: i ? um.get(i.unitId) ?? '' : '', qty: l.requestedQty, approved: l.approvedQty, remarks: l.remarks ?? '', available: i?.availableQty ?? 0 };
+    return { itemId: l.itemId, code: i?.itemCode ?? '?', name: i?.itemName ?? '?', unit: i ? um.get(i.unitId) ?? '' : '', qty: l.requestedQty, approved: l.approvedQty, remarks: l.remarks ?? '', available: i?.availableQty ?? 0, hasImage: !!i?.imagePath, v: i?.updatedAt ? new Date(i.updatedAt).getTime() : 0 };
   });
 }
 
@@ -86,7 +86,7 @@ export async function createRequest(user: CurrentUser, input: { lines: { itemId:
   for (const l of lines) {
     const i = im.get(l.itemId);
     if (!i || i.isDeleted === 1 || i.isActive !== 1) return { ok: false, error: 'One of the items is not available for request.' };
-    if (l.qty > i.availableQty) return { ok: false, error: `${i.itemCode} - ${i.itemName}: only ${i.availableQty} available.` };
+    if (l.qty > i.availableQty) return { ok: false, error: `${i.itemCode} - ${i.itemName}: the quantity asked for is not available. Reduce it, or contact the stationery admin.` };
   }
   const emp = await EmployeeMaster.findByPk(user.empNo);
   if (!emp || !isActiveEmployee(emp)) return { ok: false, error: 'Your employee record is not active.' };
@@ -372,7 +372,8 @@ export async function poolFor(requesterEmpNo: number) {
 }
 
 /* ------------------------------------------------------------------ reads */
-export async function getRequestView(requestId: number) {
+/** Stock quantities are confidential: `showStock` (admins only) decides whether the lines carry them. */
+export async function getRequestView(requestId: number, showStock = false) {
   const req = await StationeryRequest.findByPk(requestId);
   if (!req) return null;
   const [requester, lines, hist, approvers, ledger] = await Promise.all([
@@ -391,7 +392,7 @@ export async function getRequestView(requestId: number) {
       createdAt: req.createdAt ? new Date(req.createdAt).toISOString() : null, hodEmpNo: req.hodEmpNo, requesterEmpNo: req.requesterEmpNo,
       requester: { name: requester?.name ?? String(req.requesterEmpNo), desig: requester?.desig ?? '', dept: requester?.dept ?? '', grade: requester?.grade ?? '', active: requesterActive },
     },
-    lines,
+    lines: showStock ? lines : lines.map((l) => ({ ...l, available: 0 })),
     issued: ledger.map((l) => ({ itemId: l.itemId, po: l.poNo ?? '', qty: -l.qtyChange })),
     history: hist.map((h) => ({ id: h.historyId, action: h.action as string, from: h.fromStatus, to: h.toStatus, by: nm.get(h.actionBy) ?? String(h.actionBy), remarks: h.remarks ?? '', at: h.actionAt ? new Date(h.actionAt).toISOString() : null })),
     approvers: approvers.map((a) => ({ empNo: a.empNo, name: a.name, grade: a.grade ?? '', source: a.source as string, active: a.active })),
@@ -401,6 +402,7 @@ export async function getRequestView(requestId: number) {
 }
 export type RequestView = NonNullable<Awaited<ReturnType<typeof getRequestView>>>;
 
+export const LIST_CAP = 5000;
 export const PAGE_SIZE = 15;
 export type Scope = 'mine' | 'approvals' | 'decided' | 'admin';
 export type ListParams = { scope: Scope; empNo: number; status: string; q: string; attention: boolean; page: number };
@@ -445,8 +447,13 @@ export async function listRequests(p: ListParams) {
   }
   const where = (parts.length ? { [Op.and]: parts } : {}) as never;
   const total = await StationeryRequest.count({ where });
-  const rows = await StationeryRequest.findAll({ where, order: [['requestId', 'DESC']], limit: PAGE_SIZE, offset: (p.page - 1) * PAGE_SIZE });
+  // The grid sorts and filters in the browser, so it gets all rows up to a cap (newest first).
+  const rows = await StationeryRequest.findAll({ where, order: [['requestId', 'DESC']], limit: LIST_CAP });
   const ids = rows.map((r) => r.requestId);
+  const apprs = ids.length ? await RequestApprover.findAll({ where: { requestId: { [Op.in]: ids } } }) : [];
+  const apprEmps = apprs.length ? await EmployeeMaster.findAll({ where: { empNo: { [Op.in]: [...new Set(apprs.map((a) => a.empNo))] } }, attributes: ['empNo', 'name'] }) : [];
+  const apprName = new Map<number, string>(); const an = new Map(apprEmps.map((e) => [e.empNo, e.name ?? String(e.empNo)]));
+  apprs.forEach((a) => apprName.set(a.requestId, [apprName.get(a.requestId), an.get(a.empNo) ?? String(a.empNo)].filter(Boolean).join(', ')));
   const [lines, emps, attention] = await Promise.all([
     ids.length ? StationeryRequestItem.findAll({ where: { requestId: { [Op.in]: ids } }, attributes: ['requestId'] }) : [],
     rows.length ? EmployeeMaster.findAll({ where: { empNo: { [Op.in]: [...new Set(rows.map((r) => r.requesterEmpNo))] } }, attributes: ['empNo', 'name', 'dept'] }) : [],
@@ -454,9 +461,12 @@ export async function listRequests(p: ListParams) {
   ]);
   const cnt = new Map<number, number>(); lines.forEach((l) => cnt.set(l.requestId, (cnt.get(l.requestId) ?? 0) + 1));
   const nm = new Map(emps.map((e) => [e.empNo, `${e.name ?? e.empNo}`]));
+  const dm = new Map(emps.map((e) => [e.empNo, e.dept ?? '']));
   return {
     total,
+    capped: total > rows.length,
     rows: rows.map((r) => ({
+      dept: dm.get(r.requesterEmpNo) ?? '', approver: apprName.get(r.requestId) ?? '', updated: r.updatedAt ? new Date(r.updatedAt).toISOString() : null,
       id: r.requestId, no: r.requestNo, status: r.status as string, requester: nm.get(r.requesterEmpNo) ?? String(r.requesterEmpNo), items: cnt.get(r.requestId) ?? 0,
       at: r.createdAt ? new Date(r.createdAt).toISOString() : null, auto: r.isAutoApproved === 1, attention: attention.get(r.requestId) ?? '',
     })),

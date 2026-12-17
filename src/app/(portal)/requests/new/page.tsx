@@ -13,6 +13,7 @@ export default async function NewRequestPage() {
   const pool = needs && emp ? await describePool(await resolveApprovers(emp)) : [];
   return (
     <RequestForm submit={createRequestAction}
+      requester={{ name: user.name, empNo: user.empNo, dept: user.dept ?? '', desig: user.desig ?? '', grade: user.grade ?? '' }}
       route={{ auto: !needs, grade: user.grade ?? '', approvers: pool.map((p) => ({ empNo: p.empNo, name: p.name, grade: p.grade, desig: p.desig, dept: p.dept, source: p.source })) }} />
   );
 }

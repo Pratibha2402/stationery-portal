@@ -46,6 +46,17 @@ export const theme = createTheme({
     MuiCard: { defaultProps: { variant: 'outlined' } },
     MuiTableCell: { styleOverrides: { head: { fontWeight: 600, whiteSpace: 'nowrap' } } },
     MuiTextField: { defaultProps: { size: 'small' } },
+    MuiSnackbar: {
+      defaultProps: { anchorOrigin: { vertical: 'bottom', horizontal: 'right' }, autoHideDuration: 6000 },
+      styleOverrides: {
+        root: {
+          '& .MuiAlert-root': { minWidth: 380, maxWidth: 560, alignItems: 'center', padding: '14px 20px', fontSize: '1.05rem', fontWeight: 600, borderRadius: 12, boxShadow: '0 12px 32px rgba(15,23,42,.28)' },
+          '& .MuiAlert-icon': { fontSize: 28, marginRight: 14, padding: '6px 0' },
+          '& .MuiAlert-message': { padding: '6px 0' },
+          '& .MuiAlert-action': { paddingTop: 0, alignItems: 'center' },
+        },
+      },
+    },
     MuiChip: { styleOverrides: { root: { fontWeight: 600 } } },
   },
 });

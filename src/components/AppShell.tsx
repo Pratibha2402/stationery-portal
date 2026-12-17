@@ -1,6 +1,6 @@
 'use client';
 import FreshOnReturn from './FreshOnReturn';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -28,11 +28,14 @@ const initials = (name: string) =>
 /** Put the official logo file at public/iocl-logo.png. Until it exists, only the portal name is shown. */
 function Logo() {
   const [state, setState] = useState<'loading' | 'ok' | 'missing'>('loading');
+  const img = useRef<HTMLImageElement>(null);
+  // The picture can finish loading before React is attached to the page, so onLoad/onError would never fire: check it once on mount.
+  useEffect(() => { const el = img.current; if (el?.complete) setState(el.naturalWidth > 0 ? 'ok' : 'missing'); }, []);
   return (
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, minWidth: 0 }}>
       {state !== 'missing' && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`${base}/iocl-logo.png`} alt="Indian Oil" height={28} style={{ height: 28, width: 'auto', display: state === 'ok' ? 'block' : 'none' }}
+        <img ref={img} src={`${base}/iocl-logo.png`} alt="Indian Oil" height={28} style={{ height: 28, width: 'auto', display: state === 'ok' ? 'block' : 'none' }}
           onLoad={() => setState('ok')} onError={() => setState('missing')} />
       )}
       <Typography noWrap sx={{ fontWeight: 600, color: 'primary.main', fontSize: 17, display: { xs: 'none', sm: 'block' } }}>
@@ -99,6 +102,8 @@ export default function AppShell({ user, nav, children }: { user: ShellUser; nav
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const pathname = usePathname();
+  // Tells the page that React is now attached, so menus and buttons really work (see the loading bar in globals.css).
+  useEffect(() => { document.documentElement.dataset.hydrated = '1'; }, []);
   const groups = ['Main', 'Admin'] as const;
 
   const renderMenu = (compact: boolean) => (
@@ -111,7 +116,9 @@ export default function AppShell({ user, nav, children }: { user: ShellUser; nav
           <List key={g} dense sx={{ px: 1.25 }}
             subheader={g === 'Admin' && !compact ? <ListSubheader disableSticky sx={{ bgcolor: 'transparent', color: 'rgba(255,255,255,.55)', fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', lineHeight: '32px' }}>Administration</ListSubheader> : undefined}>
             {items.map((n) => {
-              const active = pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href + '/'));
+              // The most specific menu item wins, so /requests/new lights up New request, not also My requests.
+              const best = nav.filter((x) => pathname === x.href || (x.href !== '/dashboard' && pathname.startsWith(x.href + '/'))).sort((a, b) => b.href.length - a.href.length)[0];
+              const active = best?.href === n.href;
               return (
                 <Tooltip key={n.href} title={compact ? n.label : ''} placement="right">
                   <ListItemButton component={Link} href={n.href} selected={active} onClick={() => setMobileOpen(false)}

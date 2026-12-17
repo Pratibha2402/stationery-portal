@@ -1,4 +1,6 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from './AppGrid';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -47,6 +49,13 @@ export default function MasterManager({ title, noun, fields, rows, create, updat
     return row ? run(() => update(row.id, values), `${title} updated`) : run(() => create(values), `${title} added`);
   };
 
+  const columns: GridColDef<MasterRow>[] = [
+    ...fields.map((f): GridColDef<MasterRow> => ({ field: f.name, headerName: f.label, minWidth: 140, flex: 1 })),
+    { field: 'isActive', headerName: 'Active', type: 'boolean', width: 110,
+      renderCell: (p) => <Switch checked={p.row.isActive} disabled={busy} slotProps={{ input: { 'aria-label': `Active ${p.row.id}` } }} onChange={(e) => run(() => update(p.row.id, { isActive: e.target.checked }), e.target.checked ? 'Activated' : 'Deactivated')} /> },
+    { field: 'actions', headerName: '', width: 70, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true,
+      renderCell: (p) => <IconButton size="small" onClick={() => openDialog(p.row)} aria-label="Edit"><EditIcon fontSize="small" /></IconButton> },
+  ];
   return (
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -54,34 +63,7 @@ export default function MasterManager({ title, noun, fields, rows, create, updat
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => openDialog(null)}>Add {noun}</Button>
       </Stack>
 
-      <TableContainer component={Paper}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              {fields.map((f) => <TableCell key={f.name}>{f.label}</TableCell>)}
-              <TableCell align="center">Active</TableCell>
-              <TableCell align="right" />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.id} hover sx={{ opacity: r.isActive ? 1 : 0.55 }}>
-                {fields.map((f) => <TableCell key={f.name}>{String(r[f.name] ?? '')}</TableCell>)}
-                <TableCell align="center">
-                  <Switch checked={r.isActive} disabled={busy} slotProps={{ input: { 'aria-label': `Active ${r.id}` } }}
-                    onChange={(e) => run(() => update(r.id, { isActive: e.target.checked }), e.target.checked ? 'Activated' : 'Deactivated')} />
-                </TableCell>
-                <TableCell align="right">
-                  <IconButton size="small" onClick={() => openDialog(r)} aria-label="Edit"><EditIcon fontSize="small" /></IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
-            {!rows.length && (
-              <TableRow><TableCell colSpan={fields.length + 2}><Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>Nothing here yet.</Box></TableCell></TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <AppGrid rows={rows} columns={columns} csvName={noun.toLowerCase()} emptyText="Nothing here yet." getRowClassName={(p) => (p.row.isActive ? '' : 'row-off')} sx={{ '& .row-off': { opacity: 0.55 } }} />
 
       <Dialog open={!!dialog} onClose={() => !busy && setDialog(null)} fullWidth maxWidth="xs">
         <DialogTitle>{dialog?.row ? `Edit ${noun}` : `Add ${noun}`}</DialogTitle>
@@ -100,7 +82,7 @@ export default function MasterManager({ title, noun, fields, rows, create, updat
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={!!msg} autoHideDuration={4000} onClose={() => setMsg(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Snackbar open={!!msg} autoHideDuration={4000} onClose={() => setMsg(null)}>
         {msg ? <Alert severity={msg.severity} onClose={() => setMsg(null)} variant="filled">{msg.text}</Alert> : undefined}
       </Snackbar>
     </>

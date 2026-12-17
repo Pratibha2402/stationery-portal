@@ -1,4 +1,7 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from '../AppGrid';
+import BackButton from '../BackButton';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -64,9 +67,19 @@ export default function ItemDetail({ item, batches, audits, names, categoryOptio
   };
   const label = `${item.code} · ${item.name}`;
 
+  const batchCols: GridColDef<Batch>[] = [
+    { field: 'poNo', headerName: 'PO number', minWidth: 150, flex: 1, renderCell: (p) => <b>{p.value as string}</b> },
+    { field: 'date', headerName: 'Received on', minWidth: 130 },
+    { field: 'received', headerName: 'Received', type: 'number', width: 110 },
+    { field: 'remaining', headerName: 'Remaining', type: 'number', width: 120, renderCell: (p) => <b>{p.value as number}</b> },
+    { field: 'source', headerName: 'Source', type: 'singleSelect', valueOptions: [{ value: 'UPLOAD', label: 'Excel upload' }, { value: 'MANUAL', label: 'Manual' }], width: 130 },
+    { field: 'remarks', headerName: 'Remarks', minWidth: 220, flex: 1.4 },
+    { field: 'actions', headerName: '', width: 110, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true,
+      renderCell: (p) => <Button size="small" color="inherit" startIcon={<TuneIcon />} onClick={() => setAdjusting({ id: p.row.id, poNo: p.row.poNo, received: p.row.received, remaining: p.row.remaining })}>Adjust</Button> },
+  ];
   return (
     <>
-      <Button component={Link} href="/admin/items" color="inherit" size="small" startIcon={<ArrowBackIcon />} sx={{ mb: 1.5 }}>All items</Button>
+      <BackButton fallback="/admin/items" label="Back" />
 
       <Paper variant="outlined" sx={{ p: 2.5, mb: 2.5 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2.5, alignItems: { sm: 'center' } }}>
@@ -86,15 +99,27 @@ export default function ItemDetail({ item, batches, audits, names, categoryOptio
             </Typography>
           </Box>
           <Box sx={{ textAlign: { sm: 'right' } }}>
-            <Typography variant="h4" sx={{ color: 'primary.main' }}>{item.qty}</Typography>
-            <Typography variant="caption" color="text.secondary">available ({item.unitCode})</Typography>
-            <Stack direction="row" sx={{ gap: 1, mt: 1.5, justifyContent: { sm: 'flex-end' } }}>
+            <Stack direction="row" sx={{ gap: 1, justifyContent: { sm: 'flex-end' } }}>
               <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)}>Edit</Button>
               <Button size="small" variant="outlined" color="error" startIcon={<DeleteOutlinedIcon />} onClick={() => setDeleting(true)}>Delete</Button>
             </Stack>
           </Box>
         </Stack>
       </Paper>
+
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2, mb: 2.5 }}>
+        {[
+          { l: 'Available', v: `${item.qty} ${item.unitCode}`, c: item.qty <= 0 ? 'error.main' : item.qty <= item.reorder ? 'warning.main' : 'success.main' },
+          { l: 'Reorder level', v: String(item.reorder), c: 'text.primary' },
+          { l: 'Active PO batches', v: String(batches.filter((b) => b.remaining > 0).length), c: 'text.primary' },
+          { l: 'Received (all batches)', v: String(batches.reduce((n, b) => n + b.received, 0)), c: 'text.primary' },
+        ].map((k) => (
+          <Paper key={k.l} variant="outlined" sx={{ p: 2, borderTop: 3, borderTopColor: 'secondary.main' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>{k.l}</Typography>
+            <Typography variant="h5" sx={{ color: k.c, mt: 0.5 }}>{k.v}</Typography>
+          </Paper>
+        ))}
+      </Box>
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label={`Stock by PO (${batches.length})`} /><Tab label={`History (${audits.length})`} />
@@ -106,22 +131,7 @@ export default function ItemDetail({ item, batches, audits, names, categoryOptio
             <Typography variant="body2" color="text.secondary">Requests are issued from the oldest batch first.</Typography>
             <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Add stock</Button>
           </Stack>
-          <TableContainer component={Paper} variant="outlined">
-            <Table size="small">
-              <TableHead><TableRow><TableCell>PO number</TableCell><TableCell>Received on</TableCell><TableCell align="right">Received</TableCell><TableCell align="right">Remaining</TableCell><TableCell>Source</TableCell><TableCell>Remarks</TableCell><TableCell /></TableRow></TableHead>
-              <TableBody>
-                {batches.map((b) => (
-                  <TableRow key={b.id} hover>
-                    <TableCell sx={{ fontWeight: 600 }}>{b.poNo}</TableCell><TableCell>{b.date}</TableCell>
-                    <TableCell align="right">{b.received}</TableCell><TableCell align="right" sx={{ fontWeight: 600 }}>{b.remaining}</TableCell>
-                    <TableCell>{b.source === 'UPLOAD' ? 'Excel upload' : 'Manual'}</TableCell><TableCell sx={{ maxWidth: 280 }}>{b.remarks}</TableCell>
-                    <TableCell align="right"><Button size="small" color="inherit" startIcon={<TuneIcon />} onClick={() => setAdjusting({ id: b.id, poNo: b.poNo, received: b.received, remaining: b.remaining })}>Adjust</Button></TableCell>
-                  </TableRow>
-                ))}
-                {!batches.length && <TableRow><TableCell colSpan={7}><Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>No stock received yet.</Box></TableCell></TableRow>}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <AppGrid rows={batches} columns={batchCols} csvName={`${item.code}-stock-by-po`} emptyText="No stock received yet." initialState={{ sorting: { sortModel: [{ field: 'date', sort: 'desc' }] } }} />
         </>
       )}
 

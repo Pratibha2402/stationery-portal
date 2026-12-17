@@ -1,4 +1,6 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from '../AppGrid';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,6 +28,18 @@ export default function DeptApprovers({ rows, add, remove }: Props) {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [del, setDel] = useState<ApproverRow | null>(null);
+  const columns: GridColDef<ApproverRow>[] = [
+    { field: 'deptName', headerName: 'Department', minWidth: 200, flex: 1, renderCell: (p) => <span>{p.row.deptName} <Typography component="span" variant="caption" color="text.secondary">({p.row.dept})</Typography></span> },
+    { field: 'name', headerName: 'Approver', minWidth: 200, flex: 1, renderCell: (p) => <span>{p.row.name} <Typography component="span" variant="caption" color="text.secondary">({p.row.empNo}{p.row.grade ? `, ${p.row.grade}` : ''})</Typography></span> },
+    { field: 'remarks', headerName: 'Remarks', minWidth: 220, flex: 1.4 },
+    { field: 'by', headerName: 'Added by', minWidth: 150, flex: 0.8 },
+    { field: 'at', headerName: 'Added on', type: 'dateTime', minWidth: 170, valueGetter: (v: string | null) => (v ? new Date(v) : null), valueFormatter: (v: Date | null) => (v ? v.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '') },
+    { field: 'state', headerName: 'Status', type: 'singleSelect', valueOptions: ['Active', 'Employee left', 'Removed'], minWidth: 140,
+      valueGetter: (_v, r) => (r.active ? (r.empActive ? 'Active' : 'Employee left') : 'Removed'),
+      renderCell: (p) => (p.row.active ? (p.row.empActive ? <Chip size="small" color="success" variant="outlined" label="Active" /> : <Chip size="small" color="error" label="Employee left" />) : <Chip size="small" label="Removed" />) },
+    { field: 'actions', headerName: '', width: 100, sortable: false, filterable: false, disableColumnMenu: true, disableExport: true,
+      renderCell: (p) => (p.row.active ? <Button size="small" color="inherit" onClick={() => { setDel(p.row); setDelRemarks(''); setError(''); }}>Remove</Button> : null) },
+  ];
   const [delRemarks, setDelRemarks] = useState('');
 
   async function doAdd() {
@@ -62,24 +76,8 @@ export default function DeptApprovers({ rows, add, remove }: Props) {
         </Stack>
       </Paper>
 
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead><TableRow><TableCell>Department</TableCell><TableCell>Approver</TableCell><TableCell>Remarks</TableCell><TableCell>Added</TableCell><TableCell>Status</TableCell><TableCell /></TableRow></TableHead>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.id} sx={{ opacity: r.active ? 1 : 0.55 }}>
-                <TableCell>{r.deptName} <Typography component="span" variant="caption" color="text.secondary">({r.dept})</Typography></TableCell>
-                <TableCell>{r.name} <Typography component="span" variant="caption" color="text.secondary">({r.empNo}{r.grade ? `, ${r.grade}` : ''})</Typography></TableCell>
-                <TableCell sx={{ maxWidth: 320 }}>{r.remarks}</TableCell>
-                <TableCell>{r.by}<br /><Typography variant="caption" color="text.secondary">{fmtDate(r.at)}</Typography></TableCell>
-                <TableCell>{r.active ? (r.empActive ? <Chip size="small" color="success" variant="outlined" label="Active" /> : <Chip size="small" color="error" label="Employee left" />) : <Chip size="small" label="Removed" />}</TableCell>
-                <TableCell align="right">{r.active && <Button size="small" color="inherit" onClick={() => { setDel(r); setDelRemarks(''); setError(''); }}>Remove</Button>}</TableCell>
-              </TableRow>
-            ))}
-            {!rows.length && <TableRow><TableCell colSpan={6}><Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>No extra approvers named yet.</Box></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <AppGrid rows={rows} columns={columns} csvName="dept-approvers" emptyText="No extra approvers named yet." getRowClassName={(p) => (p.row.active ? '' : 'row-off')} sx={{ '& .row-off': { opacity: 0.55 } }}
+        initialState={{ sorting: { sortModel: [{ field: 'deptName', sort: 'asc' }] } }} />
 
       <Dialog open={!!del} onClose={busy ? undefined : () => setDel(null)} fullWidth maxWidth="sm">
         <DialogTitle>Remove approver</DialogTitle>

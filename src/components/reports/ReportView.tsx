@@ -1,4 +1,6 @@
 'use client';
+import { type GridColDef } from '@mui/x-data-grid';
+import AppGrid from '../AppGrid';
 import { useState, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Alert, Autocomplete, Box, Button, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material';
@@ -63,17 +65,13 @@ export default function ReportView({ type, filters, data }: { type: ReportType; 
         {bad && <Alert severity="warning" sx={{ mt: 1.5 }}>The From date is after the To date.</Alert>}
       </Paper>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: '60vh' }}>
-        <Table size="small" stickyHeader>
-          <TableHead><TableRow>{data.columns.map((c) => <TableCell key={c} sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{c}</TableCell>)}</TableRow></TableHead>
-          <TableBody>
-            {data.rows.map((r, i) => (
-              <TableRow key={i} hover>{r.map((v, j) => <TableCell key={j} align={typeof v === 'number' ? 'right' : 'left'} sx={{ whiteSpace: j < 3 ? 'nowrap' : 'normal' }}>{v}</TableCell>)}</TableRow>
-            ))}
-            {!data.rows.length && <TableRow><TableCell colSpan={data.columns.length}><Box sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>No data for these filters.</Box></TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <AppGrid
+        rows={data.rows.map((r, i) => Object.fromEntries([['__id', i], ...data.columns.map((c, j) => [`c${j}`, r[j]])]))}
+        columns={data.columns.map((c, j): GridColDef => ({ field: `c${j}`, headerName: c, minWidth: 120, flex: 1, type: typeof data.rows[0]?.[j] === 'number' ? 'number' : 'string' }))}
+        getRowId={(r) => r.__id}
+        csvName={`report-${type}`}
+        emptyText="No data for these filters."
+      />
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
         {data.rows.length} row(s){data.truncated ? ' shown. More exist: narrow the dates or download the Excel file.' : ''}
       </Typography>

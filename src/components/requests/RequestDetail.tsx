@@ -1,18 +1,22 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Alert, Autocomplete, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Snackbar, Stack, Table, TableBody,
+  Alert, Autocomplete, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Snackbar, Stack, Step, StepLabel, Stepper, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import BlockIcon from '@mui/icons-material/Block';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import { apiUrl } from '@/lib/url';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import type { RequestView, Outcome } from '@/lib/requests';
 import { StatusChip, fmtDate } from './common';
+import BackButton from '../BackButton';
+import { takeFlash } from '@/lib/flash';
 
 export type Can = { cancel: boolean; decide: boolean; adminDecide: boolean; adminCancel: boolean; reassign: boolean; issue: boolean; adminReject: boolean };
 type PoolOpt = { empNo: number; label: string };
@@ -26,6 +30,27 @@ type Props = {
   issue: (id: number, lines: { itemId: number; qty: number }[], remarks: string) => Promise<Outcome<{ issued: number }>>;
   adminReject: (id: number, reason: string) => Promise<Outcome<object>>;
 };
+
+
+const Fact = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <Box sx={{ minWidth: 0 }}>
+    <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>{label}</Typography>
+    <Typography variant="body2" sx={{ fontWeight: 500, mt: 0.25, overflowWrap: 'anywhere' }}>{value || '—'}</Typography>
+  </Box>
+);
+
+function progress(status: string, auto: boolean) {
+  const steps = auto ? ['Submitted', 'Admin issue', 'Issued'] : ['Submitted', 'HOD approval', 'Admin issue', 'Issued'];
+  const last = steps.length - 1;
+  let active = 0; let error = -1; let label = '';
+  if (status === 'PENDING_HOD') active = 1;
+  else if (status === 'PENDING_ADMIN') active = last - 1;
+  else if (status === 'ISSUED') active = last + 1;
+  else if (status === 'REJECTED_HOD') { active = 1; error = 1; label = 'Rejected'; }
+  else if (status === 'REJECTED_ADMIN') { active = last - 1; error = last - 1; label = 'Rejected'; }
+  else if (status === 'CANCELLED') { active = status === 'CANCELLED' ? 1 : 0; error = Math.min(active, last); label = 'Cancelled'; }
+  return { steps, active, error, label };
+}
 
 const ACTION: Record<string, string> = {
   SUBMIT: 'Submitted', AUTO_APPROVE: 'Auto-approved (HOD)', HOD_APPROVE: 'Approved by HOD', HOD_REJECT: 'Rejected by HOD', ADMIN_ISSUE: 'Issued', ADMIN_REJECT: 'Rejected by admin',
@@ -55,13 +80,14 @@ export default function RequestDetail({ view, can, isAdmin, cancel, decide, reas
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  useEffect(() => { const f = takeFlash(); if (f) setMsg(f); }, []);
   const r = view.req;
 
   async function run(fn: () => Promise<Outcome<object>>, done: string) {
     setBusy(true); setError('');
     const res = await fn().catch(() => ({ ok: false, error: 'Could not reach the server.' }) as const);
     setBusy(false);
-    if (res.ok) { setDlg(null); setPickOpen(false); setRemarks(''); setMsg(done); router.refresh(); } else setError(res.error);
+    if (res.ok) { setDlg(null); setPickOpen(false); setRemarks(''); setMsg(`${done}. Email notifications have been queued.`); router.refresh(); } else setError(res.error);
   }
   const confirm = () => {
     if (!dlg) return;
@@ -94,16 +120,35 @@ export default function RequestDetail({ view, can, isAdmin, cancel, decide, reas
 
   return (
     <>
-      <Button component={Link} href="/requests" color="inherit" size="small" startIcon={<ArrowBackIcon />} sx={{ mb: 1.5 }}>Back</Button>
+      <BackButton fallback={can.decide ? '/approvals' : can.issue || can.adminDecide ? '/admin/requests' : '/requests'} />
       <Paper variant="outlined" sx={{ p: 2.5, mb: 2.5 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-          <Box>
+          <Box sx={{ flex: 1, minWidth: 280 }}>
             <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
               <Typography variant="h5">{r.no}</Typography><StatusChip status={r.status} />{r.auto && <Chip size="small" variant="outlined" label="Auto-approved" />}
             </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Raised {fmtDate(r.createdAt)} by <b>{r.requester.name}</b>{r.requester.desig ? `, ${r.requester.desig}` : ''}{r.requester.dept ? ` (${r.requester.dept})` : ''}{r.requester.grade ? ` · Grade ${r.requester.grade}` : ''}</Typography>
-            {r.purpose && <Typography variant="body2" sx={{ mt: 1 }}>Purpose: {r.purpose}</Typography>}
-            {r.closeReason && <Typography variant="body2" sx={{ mt: 1 }}>Reason: {r.closeReason}</Typography>}
+            {(() => {
+              const pr = progress(r.status, !!r.auto);
+              return (
+                <Stepper activeStep={pr.active} alternativeLabel sx={{ mt: 2.5, mb: 0.5, maxWidth: 620 }}>
+                  {pr.steps.map((label, i) => (
+                    <Step key={label} completed={i < pr.active && i !== pr.error}>
+                      <StepLabel error={i === pr.error} optional={i === pr.error ? <Typography variant="caption" color="error">{pr.label}</Typography> : undefined}>{label}</StepLabel>
+                    </Step>
+                  ))}
+                </Stepper>
+              );
+            })()}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2.5, mt: 3 }}>
+              <Fact label="Requester" value={r.requester.name} />
+              <Fact label="Designation" value={[r.requester.desig, r.requester.grade ? `Grade ${r.requester.grade}` : ''].filter(Boolean).join(' · ')} />
+              <Fact label="Department" value={r.requester.dept} />
+              <Fact label="Raised on" value={fmtDate(r.createdAt)} />
+              <Fact label="Items" value={`${view.lines.length} item${view.lines.length === 1 ? '' : 's'}`} />
+              <Fact label="HOD approver" value={view.approvers.filter((x) => x.active).map((x) => x.name).join(', ') || (r.auto ? 'Not needed' : '')} />
+              {r.purpose && <Box sx={{ gridColumn: { xs: '1 / -1', md: 'span 2' } }}><Fact label="Purpose" value={r.purpose} /></Box>}
+              {r.closeReason && <Box sx={{ gridColumn: { xs: '1 / -1', md: 'span 2' } }}><Fact label="Reason" value={r.closeReason} /></Box>}
+            </Box>
           </Box>
           {canAct && (
             <Stack direction="row" sx={{ gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -123,28 +168,50 @@ export default function RequestDetail({ view, can, isAdmin, cancel, decide, reas
         {can.issue && view.lines.some((l) => l.available < l.qty) && <Alert severity="warning" sx={{ mt: 2 }}>Some items have less stock than requested. Lower the quantity to issue, or reject the request.</Alert>}
       </Paper>
 
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>Items</Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ mb: 2.5 }}>
-        <Table size="small">
-          <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Item</TableCell><TableCell align="right">Requested</TableCell><TableCell align="right">Approved</TableCell><TableCell>Unit</TableCell>{isAdmin && <TableCell align="right">In stock now</TableCell>}{can.issue && <TableCell align="right" sx={{ width: 140 }}>Issue qty</TableCell>}{r.status === 'ISSUED' && <TableCell>Issued from PO</TableCell>}</TableRow></TableHead>
-          <TableBody>
-            {view.lines.map((l) => (
-              <TableRow key={l.itemId}>
-                <TableCell sx={{ fontFamily: 'monospace' }}>{l.code}</TableCell><TableCell>{l.name}</TableCell>
-                <TableCell align="right">{l.qty}</TableCell><TableCell align="right">{l.approved ?? '—'}</TableCell><TableCell>{l.unit}</TableCell>
-                {isAdmin && <TableCell align="right" sx={l.available < l.qty ? { color: 'error.main', fontWeight: 600 } : undefined}>{l.available}</TableCell>}
-                {can.issue && (
-                  <TableCell align="right">
-                    <TextField size="small" type="number" value={qtys[l.itemId] ?? ''} onChange={(e) => setQtys((q) => ({ ...q, [l.itemId]: e.target.value }))}
-                      slotProps={{ htmlInput: { min: 0, max: Math.min(l.qty, l.available), 'aria-label': `Issue quantity for ${l.code}`, style: { textAlign: 'right' } } }} sx={{ width: 100 }} />
+      <Paper variant="outlined" sx={{ mb: 2.5, overflow: 'hidden', borderRadius: 2 }}>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1, px: 2.5, py: 1.75, borderBottom: 1, borderColor: 'divider' }}>
+          <Typography variant="subtitle1">Items</Typography>
+          <Chip size="small" label={`${view.lines.length} item${view.lines.length === 1 ? '' : 's'}`} sx={{ fontWeight: 700, bgcolor: 'action.selected', color: 'primary.main' }} />
+        </Stack>
+        <TableContainer>
+          <Table sx={{
+            '& th': { fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'primary.main', bgcolor: 'action.hover', py: 1.25, whiteSpace: 'nowrap' },
+            '& td': { py: 1.25 },
+            '& tbody tr:nth-of-type(even) td': { bgcolor: 'action.hover' },
+            '& tbody tr:last-of-type td': { borderBottom: 0 },
+          }}>
+            <TableHead><TableRow><TableCell>Code</TableCell><TableCell>Item</TableCell><TableCell align="center">Requested</TableCell><TableCell align="center">Approved</TableCell><TableCell>Unit</TableCell>{isAdmin && <TableCell align="center">In stock now</TableCell>}{can.issue && <TableCell align="center" sx={{ width: 150 }}>Issue qty</TableCell>}{r.status === 'ISSUED' && <TableCell>Issued from PO</TableCell>}</TableRow></TableHead>
+            <TableBody>
+              {view.lines.map((l) => (
+                <TableRow key={l.itemId}>
+                  <TableCell sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>{l.code}</TableCell>
+                  <TableCell>
+                    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
+                      <Avatar variant="rounded" src={l.hasImage ? apiUrl(`/api/items/${l.itemId}/image?v=${l.v}`) : undefined} sx={{ width: 40, height: 40, bgcolor: 'action.selected', color: 'text.secondary' }}><Inventory2OutlinedIcon fontSize="small" /></Avatar>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{l.name}</Typography>
+                    </Stack>
                   </TableCell>
-                )}
-                {r.status === 'ISSUED' && <TableCell>{view.issued.filter((x) => x.itemId === l.itemId).map((x) => `${x.po} × ${x.qty}`).join(', ') || '—'}</TableCell>}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+                  <TableCell align="center"><Chip size="small" label={l.qty} sx={{ minWidth: 44, fontWeight: 700, bgcolor: 'action.selected', color: 'primary.main' }} /></TableCell>
+                  <TableCell align="center">{l.approved === null ? <Chip size="small" label="—" sx={{ minWidth: 44 }} /> : <Chip size="small" color="success" variant="outlined" label={l.approved} sx={{ minWidth: 44, fontWeight: 700 }} />}</TableCell>
+                  <TableCell>{l.unit}</TableCell>
+                  {isAdmin && <TableCell align="center"><Chip size="small" color={l.available < l.qty ? 'error' : 'success'} variant="outlined" label={l.available} sx={{ minWidth: 44, fontWeight: 700 }} /></TableCell>}
+                  {can.issue && (
+                    <TableCell align="center">
+                      <TextField size="small" type="number" value={qtys[l.itemId] ?? ''} onChange={(e) => setQtys((q) => ({ ...q, [l.itemId]: e.target.value }))}
+                        slotProps={{ htmlInput: { min: 0, max: Math.min(l.qty, l.available), 'aria-label': `Issue quantity for ${l.code}`, style: { textAlign: 'center', fontWeight: 700 } } }} sx={{ width: 100 }} />
+                    </TableCell>
+                  )}
+                  {r.status === 'ISSUED' && <TableCell>{view.issued.filter((x) => x.itemId === l.itemId).map((x) => <Chip key={`${x.po}-${x.qty}`} size="small" variant="outlined" label={`${x.po} × ${x.qty}`} sx={{ mr: 0.5, fontFamily: 'monospace' }} />)}{!view.issued.some((x) => x.itemId === l.itemId) && '—'}</TableCell>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Stack direction="row" sx={{ justifyContent: 'space-between', px: 2.5, py: 1.5, bgcolor: 'action.hover', borderTop: 1, borderColor: 'divider', fontWeight: 600 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Total lines: {view.lines.length}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Total quantity requested: {view.lines.reduce((n, l) => n + l.qty, 0)}</Typography>
+        </Stack>
+      </Paper>
 
       {view.approvers.length > 0 && (
         <>
@@ -158,18 +225,29 @@ export default function RequestDetail({ view, can, isAdmin, cancel, decide, reas
         </>
       )}
 
-      <Typography variant="subtitle1" sx={{ mb: 1 }}>History</Typography>
-      <Stack sx={{ gap: 1 }}>
-        {view.history.map((h) => (
-          <Paper key={h.id} variant="outlined" sx={{ p: 1.5 }}>
-            <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Chip size="small" label={ACTION[h.action] ?? h.action} color={h.action.includes('REJECT') || h.action.includes('CANCEL') ? 'error' : h.action.includes('APPROVE') ? 'success' : 'default'} />
-              <Typography variant="caption" color="text.secondary">{h.by} · {fmtDate(h.at)}</Typography>
-            </Stack>
-            {h.remarks && <Typography variant="body2" sx={{ mt: 0.5 }}>{h.remarks}</Typography>}
-          </Paper>
-        ))}
-      </Stack>
+      <Typography variant="subtitle1" sx={{ mb: 1.5 }}>Activity</Typography>
+      <Paper variant="outlined" sx={{ p: 2.5, mb: 2.5 }}>
+        <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {view.history.map((h, i) => {
+            const bad = h.action.includes('REJECT') || h.action.includes('CANCEL');
+            const good = h.action.includes('APPROVE') || h.action === 'ADMIN_ISSUE';
+            const col = bad ? 'error.main' : good ? 'success.main' : 'primary.main';
+            return (
+              <Box component="li" key={h.id} sx={{ display: 'flex', gap: 2, position: 'relative', pb: i === view.history.length - 1 ? 0 : 2.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: col, mt: 0.6, flexShrink: 0, boxShadow: (t) => `0 0 0 4px ${t.palette.background.paper}` }} />
+                  {i !== view.history.length - 1 && <Box sx={{ width: 2, flex: 1, bgcolor: 'divider', mt: 0.5 }} />}
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{ACTION[h.action] ?? h.action}</Typography>
+                  <Typography variant="caption" color="text.secondary">{h.by} · {fmtDate(h.at)}</Typography>
+                  {h.remarks && <Typography variant="body2" sx={{ mt: 0.5, p: 1, bgcolor: 'action.hover', borderRadius: 1, borderLeft: 3, borderColor: col }}>{h.remarks}</Typography>}
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Paper>
 
       <Dialog open={!!dlg} onClose={busy ? undefined : () => setDlg(null)} fullWidth maxWidth="sm">
         <DialogTitle>{d?.title}</DialogTitle>

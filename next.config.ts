@@ -33,7 +33,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Database drivers must run as plain Node modules, not be bundled.
   serverExternalPackages: ["sequelize", "oracledb", "exceljs"],
+  
   cacheComponents: true,
+  allowedDevOrigins: ["10.15.68.44", "localhost:3000","https://rndapps.indianoil.in"],
   poweredByHeader: false,            // do not advertise "X-Powered-By: Next.js"
   productionBrowserSourceMaps: false, // never ship source code to browsers
   experimental: {
@@ -44,6 +46,7 @@ const nextConfig: NextConfig = {
       // Server actions reject requests whose Origin does not match (CSRF protection), so keep this list short.
       ...(process.env.ALLOWED_ORIGINS ? { allowedOrigins: process.env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()) } : {}),
     },
+    optimizePackageImports: ["@mui/material", "@mui/icons-material", "@mui/x-data-grid"],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

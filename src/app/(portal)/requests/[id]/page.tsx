@@ -10,7 +10,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const user = await requireUserPage();
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
-  const view = await getRequestView(Number(id));
+  const view = await getRequestView(Number(id), user.isAdmin);
   if (!view) notFound();
 
   const r = view.req;
