@@ -96,18 +96,35 @@ export async function adminRecipients(t?: Transaction): Promise<Recipient[]> {
     .map((e) => ({ empNo: e.empNo, name: e.name ?? String(e.empNo), email: e.email!.trim() }));
 }
 
-/** One e-mail per recipient, written to EMAIL_OUTBOX in the caller's transaction (so an action and its e-mails succeed or fail together). */
-export async function queueMail(t: Transaction, requestId: number | null, event: string, to: Recipient[], c: MailContent) {
-  const seen = new Set<string>();
-  for (const r of to) {
-    const key = r.email.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    await EmailOutbox.create({
-      requestId, eventType: event, toEmail: r.email, ccEmail: null, subject: c.subject.slice(0, 250), bodyHtml: renderHtml(r.name, c),
-      lastError: null, sentAt: null,
-    }, { transaction: t });
+/**
+ * Writes e-mails to EMAIL_OUTBOX in the caller's transaction (so an action and its e-mails succeed or fail together).
+ *  - Default: one e-mail per recipient, each greeted by name (used for admin notices and reminders).
+ *  - `opts.together`: ONE e-mail addressed to all of `to`, with `opts.cc` on copy. Used where the rules say "only one mail".
+ *    Anyone who is already in To is dropped from CC, and each address appears once. If nobody in To has a usable address,
+ *    the CC list is promoted to To so the mail is not lost.
+ */
+export async function queueMail(t: Transaction, requestId: number | null, event: string, to: Recipient[], c: MailContent, opts: { together?: boolean; cc?: Recipient[] } = {}) {
+  if (!opts.together && !opts.cc?.length) {
+    const seen = new Set<string>();
+    for (const r of to) {
+      const key = r.email.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      await EmailOutbox.create({ requestId, eventType: event, toEmail: r.email, ccEmail: null, subject: c.subject.slice(0, 250), bodyHtml: renderHtml(r.name, c), lastError: null, sentAt: null }, { transaction: t });
+    }
+    return;
   }
+  const seen = new Set<string>();
+  const uniq = (list: Recipient[]) => list.filter((r) => { const k = r.email.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  let toList = uniq(to);
+  let ccList = uniq(opts.cc ?? []);
+  if (!toList.length) { toList = ccList; ccList = []; }
+  if (!toList.length) return;
+  const greet = toList.length === 1 ? toList[0].name : 'Sir/Madam';
+  await EmailOutbox.create({
+    requestId, eventType: event, toEmail: toList.map((r) => r.email).join(', ').slice(0, 2000), ccEmail: ccList.length ? ccList.map((r) => r.email).join(', ').slice(0, 2000) : null,
+    subject: c.subject.slice(0, 250), bodyHtml: renderHtml(greet, c), lastError: null, sentAt: null,
+  }, { transaction: t });
 }
 
 /* ------------------------------------------------------------------ sending */
@@ -138,7 +155,7 @@ export async function flushOutbox(limit = 25): Promise<{ sent: number; failed: n
     const from = process.env.MAIL_FROM ?? 'Stationery Portal <no-reply@localhost>';
     for (const m of rows) {
       try {
-        await tr.sendMail({ from, to: m.toEmail, subject: m.subject, html: m.bodyHtml });
+        await tr.sendMail({ from, to: m.toEmail, ...(m.ccEmail ? { cc: m.ccEmail } : {}), subject: m.subject, html: m.bodyHtml });
         await m.update({ status: 'SENT', sentAt: new Date(), attempts: m.attempts + 1, lastError: null });
         sent++;
       } catch (e) {

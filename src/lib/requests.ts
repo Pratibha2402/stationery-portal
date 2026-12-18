@@ -118,18 +118,16 @@ export async function createRequest(user: CurrentUser, input: { lines: { itemId:
       if (!needsHod) await history(t, req.requestId, 'AUTO_APPROVE', 'PENDING_HOD', 'PENDING_ADMIN', emp.empNo, !(await needsHodApproval(emp.grade)) ? `Grade ${emp.grade}: HOD approval not required` : 'Named HOD approver: HOD approval not required');
 
       const c = await ctxOf(req, t);
-      await queueMail(t, req.requestId, 'SUBMIT', await toMe(emp.empNo, t), content(c, 'Request submitted', 'Your request has been submitted',
-        needsHod ? 'Your stationery request has been submitted and is pending approval from the Head of Department. You will be notified of every further action on it.' : 'Your stationery request has been submitted. As HOD approval is not required in your case, it has been forwarded to the Stationery Admin for approval and issue.',
-        [], 'Track request', { tone: 'info', badge: 'Submitted', progress: needsHod ? { stage: 2 } : { stage: 3, skipHod: true } }));
+      const me = await toMe(emp.empNo, t); // the requester is copied on the one mail that goes to the approver or the admin
       if (needsHod && pool.length) {
         await queueMail(t, req.requestId, 'APPROVAL_NEEDED', await recipientsFor(pool.map((p) => p.empNo), t), content(c, 'Approval required', 'Stationery request pending your approval',
-          `A stationery request has been submitted by ${emp.name ?? emp.empNo} and is pending your approval. You are requested to kindly review it and approve or reject it at the earliest.`, [], 'Review request', { tone: 'pending', badge: 'Approval required', progress: { stage: 2 } }));
+          `A stationery request has been submitted by ${emp.name ?? emp.empNo} and is pending your approval. You are requested to kindly review it and approve or reject it at the earliest.`, [], 'Review request', { tone: 'pending', badge: 'Approval required', progress: { stage: 2 } }), { together: true, cc: me });
       } else if (needsHod) {
         await queueMail(t, req.requestId, 'NO_APPROVER', await adminRecipients(t), content(c, 'No approver found', 'No HOD approver found for a request',
-          'No approver could be identified for the request below (there is no officer of grade F or above in the requester\'s department or reporting hierarchy, and none is named under Dept approvers). You are requested to kindly add a department approver and assign the request, or take the necessary action.', [], 'Open request', { tone: 'pending', badge: 'Attention required' }));
+          'No approver could be identified for the request below (there is no officer of grade F or above in the requester\'s department or reporting hierarchy, and none is named under Dept approvers). You are requested to kindly add a department approver and assign the request, or take the necessary action.', [], 'Open request', { tone: 'pending', badge: 'Attention required' }), { together: true, cc: me });
       } else {
         await queueMail(t, req.requestId, 'ADMIN_ACTION', await adminRecipients(t), content(c, 'Awaiting issue', 'Stationery request pending your approval and issue',
-          `A stationery request has been submitted by ${emp.name ?? emp.empNo}, for which HOD approval is not required. You are requested to kindly review it, and approve and issue the items.`, [], 'Open request', { tone: 'pending', badge: 'Approval required', progress: { stage: 3, skipHod: true } }));
+          `A stationery request has been submitted by ${emp.name ?? emp.empNo}, for which HOD approval is not required. You are requested to kindly review it, and approve and issue the items.`, [], 'Open request', { tone: 'pending', badge: 'Approval required', progress: { stage: 3, skipHod: true } }), { together: true, cc: me });
       }
       return { ok: true as const, id: req.requestId, requestNo, auto: !needsHod, approvers: pool.length };
     });
@@ -170,10 +168,10 @@ export async function decide(actor: { empNo: number; isAdmin: boolean }, request
       const c = await ctxOf(req, t);
       const extra = [{ label: decision === 'APPROVE' ? 'Approved by' : 'Rejected by', value: by }, ...(remarks ? [{ label: 'Remarks', value: remarks }] : [])];
       if (decision === 'APPROVE') {
-        if (requester) await queueMail(t, requestId, 'HOD_APPROVED', await toMe(requester.empNo, t), content(c, 'Approved by HOD', 'Your request has been approved by the HOD', 'Your stationery request has been approved by the Head of Department and forwarded to the Stationery Admin for approval and issue.', extra, 'Track request', { tone: 'success', badge: 'Approved by HOD', progress: { stage: 3 } }));
-        await queueMail(t, requestId, 'ADMIN_ACTION', await adminRecipients(t), content(c, 'Awaiting issue', 'Stationery request pending your approval and issue', 'The request below has been approved by the Head of Department. You are requested to kindly review it, and approve and issue the items.', extra, 'Open request', { tone: 'pending', badge: 'Approval required', progress: { stage: 3 } }));
+        const copy = [...(requester ? await toMe(requester.empNo, t) : []), ...(onBehalf ? [] : await toMe(actor.empNo, t))];
+        await queueMail(t, requestId, 'ADMIN_ACTION', await adminRecipients(t), content(c, 'Awaiting issue', 'Stationery request pending your approval and issue', 'The request below has been approved by the Head of Department. You are requested to kindly review it, and approve and issue the items.', extra, 'Open request', { tone: 'pending', badge: 'Approval required', progress: { stage: 3 } }), { together: true, cc: copy });
       } else if (requester) {
-        await queueMail(t, requestId, 'HOD_REJECTED', await toMe(requester.empNo, t), content(c, 'Rejected by HOD', 'Your request has been rejected by the HOD', 'Your stationery request has been rejected by the Head of Department. Please refer to the remarks below. The request is now closed.', extra, 'View request', { tone: 'danger', badge: 'Rejected' }));
+        await queueMail(t, requestId, 'HOD_REJECTED', await toMe(requester.empNo, t), content(c, 'Rejected by HOD', 'Your request has been rejected by the HOD', 'Your stationery request has been rejected by the Head of Department. Please refer to the remarks below. The request is now closed.', extra, 'View request', { tone: 'danger', badge: 'Rejected' }), { together: true, cc: onBehalf ? [] : await toMe(actor.empNo, t) });
       }
       return { ok: true as const };
     });
@@ -209,13 +207,8 @@ export async function cancelRequest(actor: { empNo: number; isAdmin: boolean }, 
       const who = await EmployeeMaster.findByPk(actor.empNo, { transaction: t });
       const c = await ctxOf(req, t);
       const extra = [{ label: 'Cancelled by', value: `${who?.name ?? actor.empNo}${byAdmin ? ' (admin)' : ''}` }, ...(remarks ? [{ label: 'Remarks', value: remarks }] : [])];
-      await queueMail(t, requestId, 'CANCELLED', await toMe(req.requesterEmpNo, t), content(c, 'Request cancelled', 'Your request has been cancelled', 'Your stationery request has been cancelled and is now closed.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
-      if (from === 'PENDING_HOD') {
-        const pool = (await approversOf(requestId, t)).filter((a) => a.active).map((a) => a.empNo);
-        await queueMail(t, requestId, 'CANCELLED', await recipientsFor(pool, t), content(c, 'Request cancelled', 'A request pending your approval has been cancelled', 'The request below, which was pending your approval, has been cancelled. No further action is required from you.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
-      } else {
-        await queueMail(t, requestId, 'CANCELLED', await adminRecipients(t), content(c, 'Request cancelled', 'A request pending with the Stationery Admin has been cancelled', 'The request below has been cancelled. No further action is required.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
-      }
+      const copy = from === 'PENDING_HOD' ? await recipientsFor((await approversOf(requestId, t)).filter((a) => a.active).map((a) => a.empNo), t) : await adminRecipients(t); // pending approver(s), or all admins if it was with the admin
+      await queueMail(t, requestId, 'CANCELLED', await toMe(req.requesterEmpNo, t), content(c, 'Request cancelled', 'Your request has been cancelled', 'Your stationery request has been cancelled and is now closed.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }), { together: true, cc: copy });
       return { ok: true as const };
     });
   } catch (e) { const r = userError(e); if (r && !r.ok) return r; throw e; }
@@ -299,10 +292,8 @@ export async function issueRequest(actor: { empNo: number; isAdmin: boolean }, r
       const mc = content(c, 'Issued', reduced ? 'Your request has been issued in part' : 'Your request has been issued',
         reduced ? 'Your stationery request has been issued in part, as shown below. You are requested to kindly collect the items from the stationery store.' : 'Your stationery request has been approved and issued. You are requested to kindly collect the items from the stationery store.', [{ label: 'Issued by', value: who?.name ?? String(actor.empNo) }, ...(remarks ? [{ label: 'Remarks', value: remarks }] : [])], 'View request', { tone: 'success', badge: reduced ? 'Issued in part' : 'Issued', progress: { stage: 5, skipHod: !!req.isAutoApproved } });
       mc.table = { head: ['Item', 'Requested', 'Issued', 'Unit', 'From PO'], rows: c.lines.map((l) => [`${l.code} - ${l.name}`, String(l.qty), String(l.approved ?? 0), l.unit, (from.get(l.itemId) ?? []).join(', ') || '-']) };
-      await queueMail(t, requestId, 'ISSUED', await toMe(req.requesterEmpNo, t), mc);
-      if (req.hodEmpNo && req.hodEmpNo !== req.requesterEmpNo) {
-        await queueMail(t, requestId, 'ISSUED', await recipientsFor([req.hodEmpNo], t), { ...mc, heading: 'A request approved by you has been issued', intro: 'The Stationery Admin has issued the request approved by you. This is for your information.' });
-      }
+      const copy = [...(req.hodEmpNo && req.hodEmpNo !== req.requesterEmpNo ? await recipientsFor([req.hodEmpNo], t) : []), ...(await adminRecipients(t))]; // the approving HOD and all admins
+      await queueMail(t, requestId, 'ISSUED', await toMe(req.requesterEmpNo, t), mc, { together: true, cc: copy });
       return { ok: true as const, issued: total };
     });
   } catch (e) { const r = userError(e); if (r && !r.ok) return r; throw e; }
@@ -324,10 +315,8 @@ export async function rejectAtAdmin(actor: { empNo: number; isAdmin: boolean }, 
       const who = await EmployeeMaster.findByPk(actor.empNo, { transaction: t });
       const c = await ctxOf(req, t);
       const extra = [{ label: 'Rejected by', value: `${who?.name ?? actor.empNo} (admin)` }, { label: 'Reason', value: reason }];
-      await queueMail(t, requestId, 'ADMIN_REJECTED', await toMe(req.requesterEmpNo, t), content(c, 'Rejected by admin', 'Your request has been rejected by the Stationery Admin', 'Your stationery request has been rejected by the Stationery Admin. Please refer to the reason below. The request is now closed.', extra, 'View request', { tone: 'danger', badge: 'Rejected' }));
-      if (req.hodEmpNo && req.hodEmpNo !== req.requesterEmpNo) {
-        await queueMail(t, requestId, 'ADMIN_REJECTED', await recipientsFor([req.hodEmpNo], t), content(c, 'Rejected by admin', 'A request approved by you has been rejected by the Stationery Admin', 'The Stationery Admin has rejected the request approved by you. Please refer to the reason below. This is for your information.', extra, 'View request', { tone: 'danger', badge: 'Rejected' }));
-      }
+      const copy = [...(req.hodEmpNo && req.hodEmpNo !== req.requesterEmpNo ? await recipientsFor([req.hodEmpNo], t) : []), ...(await adminRecipients(t))]; // the approving HOD and all admins
+      await queueMail(t, requestId, 'ADMIN_REJECTED', await toMe(req.requesterEmpNo, t), content(c, 'Rejected by admin', 'Your request has been rejected by the Stationery Admin', 'Your stationery request has been rejected by the Stationery Admin. Please refer to the reason below. The request is now closed.', extra, 'View request', { tone: 'danger', badge: 'Rejected' }), { together: true, cc: copy });
       return { ok: true as const };
     });
   } catch (e) { const r = userError(e); if (r && !r.ok) return r; throw e; }
@@ -357,9 +346,7 @@ export async function reassignApprover(actor: { empNo: number; isAdmin: boolean 
       await req.update({ updatedAt: new Date() }, { transaction: t });
       const c = await ctxOf(req, t);
       await queueMail(t, requestId, 'APPROVAL_NEEDED', await recipientsFor([chosen.empNo], t), content(c, 'Approval required', 'Stationery request pending your approval',
-        'The request below has been assigned to you for approval. You are requested to kindly review it and approve or reject it at the earliest.', [], 'Review request', { tone: 'pending', badge: 'Approval required', progress: { stage: 2 } }));
-      await queueMail(t, requestId, 'APPROVER_CHANGED', await toMe(req.requesterEmpNo, t), content(c, 'Approver changed', 'The approver of your request has been changed',
-        `The approver for your stationery request has been changed. Your request is now pending approval from ${who?.name ?? 'the new approver'}.`, [], 'Track request', { tone: 'info', badge: 'Approver changed', progress: { stage: 2 } }));
+        'The request below has been assigned to you for approval. You are requested to kindly review it and approve or reject it at the earliest.', [], 'Review request', { tone: 'pending', badge: 'Approval required', progress: { stage: 2 } }), { together: true, cc: [...(await toMe(req.requesterEmpNo, t)), ...(await adminRecipients(t))] });
       return { ok: true as const };
     });
   } catch (e) { const r = userError(e); if (r && !r.ok) return r; throw e; }
