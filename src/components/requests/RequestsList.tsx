@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -66,7 +67,7 @@ export default function RequestsList({ mode, title, subtitle, rows, capped, tota
   return (
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5, gap: 2, flexWrap: 'wrap' }}>
-        <Box><Typography variant="h5">{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>
+        <Box><Typography variant="h5" sx={pageTitle}>{title}</Typography><Typography variant="body2" color="text.secondary">{subtitle}</Typography></Box>
         {mode === 'mine' && <Button component={Link} href="/requests/new" variant="contained" startIcon={<AddIcon />}>New request</Button>}
       </Stack>
 

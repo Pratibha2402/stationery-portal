@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { type GridColDef } from '@mui/x-data-grid';
 import AppGrid from '../AppGrid';
 import { useState, useTransition } from 'react';
@@ -33,7 +34,7 @@ export default function ReportView({ type, filters, data }: { type: ReportType; 
 
   return (
     <>
-      <Typography variant="h5">Reports</Typography>
+      <Typography variant="h5" sx={pageTitle}>Reports</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{meta.note}</Typography>
       <Tabs value={type} onChange={(_, v: ReportType) => apply(v)} variant="scrollable" scrollButtons="auto" sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         {(Object.keys(REPORTS) as ReportType[]).map((k) => <Tab key={k} value={k} label={REPORTS[k].title} />)}

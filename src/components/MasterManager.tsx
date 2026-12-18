@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { type GridColDef } from '@mui/x-data-grid';
 import AppGrid from './AppGrid';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export default function MasterManager({ title, noun, fields, rows, create, updat
   return (
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5">{title}</Typography>
+        <Typography variant="h5" sx={pageTitle}>{title}</Typography>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => openDialog(null)}>Add {noun}</Button>
       </Stack>
 

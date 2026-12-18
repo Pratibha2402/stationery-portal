@@ -99,7 +99,7 @@ export async function flushOutbox(limit = 25): Promise<{ sent: number; failed: n
     const from = process.env.MAIL_FROM ?? 'Stationery Portal <no-reply@localhost>';
     for (const m of rows) {
       try {
-        //await tr.sendMail({ from, to: m.toEmail, subject: m.subject, html: m.bodyHtml });
+        await tr.sendMail({ from, to: m.toEmail, subject: m.subject, html: m.bodyHtml });
         await m.update({ status: 'SENT', sentAt: new Date(), attempts: m.attempts + 1, lastError: null });
         sent++;
       } catch (e) {

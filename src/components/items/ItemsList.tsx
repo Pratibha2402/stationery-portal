@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,7 +56,7 @@ export default function ItemsList({ rows, total, capped }: { rows: ItemRow[]; to
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5, gap: 2, flexWrap: 'wrap' }}>
         <Box>
-          <Typography variant="h5">Items</Typography>
+          <Typography variant="h5" sx={pageTitle}>Items</Typography>
           <Typography variant="body2" color="text.secondary">Stationery repository: stock, PO batches, images and history</Typography>
         </Box>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Add item</Button>

@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { type GridColDef } from '@mui/x-data-grid';
 import AppGrid from './AppGrid';
 import { useState } from 'react';
@@ -48,7 +49,7 @@ export default function AdminUsers({ rows, add, remove }: Props) {
   ];
   return (
     <>
-      <Typography variant="h5" sx={{ mb: 2 }}>Admin users</Typography>
+      <Typography variant="h5" sx={{ ...pageTitle, mb: 2 }}>Admin users</Typography>
       <Paper sx={{ p: 2, mb: 3 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'flex-start' } }}>
           <div style={{ flex: 1, minWidth: 0 }}>

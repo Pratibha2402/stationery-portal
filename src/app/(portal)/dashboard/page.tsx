@@ -1,3 +1,4 @@
+import { pageTitle } from '@/lib/ui';
 import { Alert, Box, Card, CardContent, Typography } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import Link from 'next/link';
@@ -16,13 +17,13 @@ export default async function DashboardPage() {
   const shortcuts = NAV.filter((n) => n.href !== '/dashboard' && n.roles.some((r) => user.roles.includes(r)));
   return (
     <>
-      <Typography variant="h5">Welcome, {user.name}</Typography>
+      <Typography variant="h5" sx={pageTitle}>Welcome, {user.name}</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
         {[user.desig, user.dept, user.grade && `Grade ${user.grade}`].filter(Boolean).join(' · ')}
       </Typography>
       {!user.isAdmin && (
         <Alert severity="info" sx={{ mb: 3 }}>
-          Your access: {user.roles.join(', ')}. You do not have admin access, so the Admin menu is hidden.
+          Your access: {user.roles.join(', ')}. 
         </Alert>
       )}
       <Typography variant="overline" color="text.secondary">My requests</Typography>

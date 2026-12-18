@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Box, Button, Chip, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
@@ -53,7 +54,7 @@ export default function EmailLog({ rows, smtp, pending, sendNow, retry, remind }
   return (
     <>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5, gap: 2, flexWrap: 'wrap' }}>
-        <Box><Typography variant="h5">Email log</Typography><Typography variant="body2" color="text.secondary">Every action in the portal queues an e-mail. This is the latest 100; use the column filters to narrow it down.</Typography></Box>
+        <Box><Typography variant="h5" sx={pageTitle}>Email log</Typography><Typography variant="body2" color="text.secondary">Every action in the portal queues an e-mail. This is the latest 100; use the column filters to narrow it down.</Typography></Box>
         <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
         <Button variant="outlined" startIcon={<NotificationsActiveOutlinedIcon />} onClick={sendReminders} disabled={busy}>Send reminders now</Button>
         <Button variant="contained" startIcon={<SendOutlinedIcon />} onClick={send} disabled={busy || !smtp}>{busy ? 'Sending…' : `Send pending now (${pending})`}</Button>

@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { type GridColDef } from '@mui/x-data-grid';
 import AppGrid from '../AppGrid';
 import { useState } from 'react';
@@ -69,7 +70,7 @@ export default function UploadWizard({ recent, check, run }: Props) {
   return (
     <>
       <Box sx={{ mb: 2.5 }}>
-        <Typography variant="h5">Bulk upload</Typography>
+        <Typography variant="h5" sx={pageTitle}>Bulk upload</Typography>
         <Typography variant="body2" color="text.secondary">Add many items and stock receipts from one Excel file. The whole file is checked first; nothing is saved until you confirm.</Typography>
       </Box>
 

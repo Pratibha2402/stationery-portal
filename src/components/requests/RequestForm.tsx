@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Autocomplete, Avatar, Badge, Box, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
@@ -90,7 +91,7 @@ export default function RequestForm({ requester, route, submit }: Props) {
 
   return (
     <>
-      <Box sx={{ mb: 2.5 }}><Typography variant="h5">New stationery request</Typography>
+      <Box sx={{ mb: 2.5 }}><Typography variant="h5" sx={pageTitle}>New stationery request</Typography>
         <Typography variant="body2" color="text.secondary">Check your details, choose the items, pick your HOD and submit.</Typography></Box>
 
       {route.auto && <Alert severity="info" sx={{ mb: 2.5 }}>{`As an HOD (grade ${route.grade || '-'} or a named approver) your request does not need HOD approval. It goes straight to the stationery admin.`}</Alert>}

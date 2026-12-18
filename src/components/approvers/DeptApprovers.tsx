@@ -1,4 +1,5 @@
 'use client';
+import { pageTitle } from '@/lib/ui';
 import { type GridColDef } from '@mui/x-data-grid';
 import AppGrid from '../AppGrid';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export default function DeptApprovers({ rows, add, remove }: Props) {
   return (
     <>
       <Box sx={{ mb: 2.5 }}>
-        <Typography variant="h5">Department approvers</Typography>
+        <Typography variant="h5" sx={pageTitle}>Department approvers</Typography>
         <Typography variant="body2" color="text.secondary">
           Requests are normally approved by officers of grade F or above in the same department, or in the requester&apos;s reporting line up to grade H. Name an extra approver here for departments where there is nobody, or to add someone else. The requester chooses one approver from this combined list. Anyone named here is treated as an HOD, so their own requests go straight to the admin.
         </Typography>
