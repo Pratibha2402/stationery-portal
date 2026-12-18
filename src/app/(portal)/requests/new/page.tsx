@@ -9,7 +9,7 @@ export const instant = false;
 export default async function NewRequestPage() {
   const user = await requireUserPage();
   const emp = await EmployeeMaster.findByPk(user.empNo);
-  const needs = emp ? await requesterNeedsHod(emp) : true;
+  const needs = user.isAdmin ? false : emp ? await requesterNeedsHod(emp) : true;
   const pool = needs && emp ? await describePool(await resolveApprovers(emp)) : [];
   return (
     <RequestForm submit={createRequestAction}

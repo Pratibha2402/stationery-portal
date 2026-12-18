@@ -94,7 +94,7 @@ export default function RequestForm({ requester, route, submit }: Props) {
       <Box sx={{ mb: 2.5 }}><Typography variant="h5" sx={pageTitle}>New stationery request</Typography>
         <Typography variant="body2" color="text.secondary">Check your details, choose the items, pick your HOD and submit.</Typography></Box>
 
-      {route.auto && <Alert severity="info" sx={{ mb: 2.5 }}>{`As an HOD (grade ${route.grade || '-'} or a named approver) your request does not need HOD approval. It goes straight to the stationery admin.`}</Alert>}
+      {route.auto && <Alert severity="info" sx={{ mb: 2.5 }}>{'HOD approval is not required for you. Your request goes straight to the stationery admin.'}</Alert>}
       {!route.auto && pool.length === 0 && <Alert severity="warning" sx={{ mb: 2.5 }}>No HOD approver could be found for you. You can still submit; the stationery admin will be asked to act on it.</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}
 

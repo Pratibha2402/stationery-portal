@@ -91,7 +91,7 @@ export async function createRequest(user: CurrentUser, input: { lines: { itemId:
   const emp = await EmployeeMaster.findByPk(user.empNo);
   if (!emp || !isActiveEmployee(emp)) return { ok: false, error: 'Your employee record is not active.' };
 
-  const needsHod = await requesterNeedsHod(emp);
+  const needsHod = !user.isAdmin && (await requesterNeedsHod(emp)); // admins never need HOD approval
   const fullPool = needsHod ? await resolveApprovers(emp) : [];
   // The requester picks exactly one approver from the pool (checked here again on the server).
   let pool = fullPool;
@@ -115,7 +115,7 @@ export async function createRequest(user: CurrentUser, input: { lines: { itemId:
       for (const l of lines) await StationeryRequestItem.create({ requestId: req.requestId, itemId: l.itemId, requestedQty: l.qty, approvedQty: null, remarks: null }, { transaction: t });
       for (const a of pool) await RequestApprover.create({ requestId: req.requestId, empNo: a.empNo, source: a.source }, { transaction: t });
       await history(t, req.requestId, 'SUBMIT', null, 'PENDING_HOD', emp.empNo, purpose || null);
-      if (!needsHod) await history(t, req.requestId, 'AUTO_APPROVE', 'PENDING_HOD', 'PENDING_ADMIN', emp.empNo, !(await needsHodApproval(emp.grade)) ? `Grade ${emp.grade}: HOD approval not required` : 'Named HOD approver: HOD approval not required');
+      if (!needsHod) await history(t, req.requestId, 'AUTO_APPROVE', 'PENDING_HOD', 'PENDING_ADMIN', emp.empNo, user.isAdmin ? 'Admin: HOD approval not required' : !(await needsHodApproval(emp.grade)) ? `Grade ${emp.grade}: HOD approval not required` : 'Named HOD approver: HOD approval not required');
 
       const c = await ctxOf(req, t);
       const me = await toMe(emp.empNo, t); // the requester is copied on the one mail that goes to the approver or the admin
