@@ -27,7 +27,7 @@ export async function notifyItemChange(t: Transaction, a: { itemId: number; acti
     ...(nv.balance !== undefined ? [{ label: 'Stock now', value: `${nv.balance} ${unit}`.trim() }] : []),
     { label: 'Remarks', value: a.remarks },
   ];
-  const c: MailContent = { subject: `[Stationery] ${label} - ${item.itemCode}`, heading: label, intro: 'A change was made to the stationery stock list.', lines, linkPath: `/admin/items/${item.itemId}`, linkText: 'Open item' };
+  const c: MailContent = { subject: `[Stationery] ${label} - ${item.itemCode}`, heading: label, intro: 'A change has been made to the stationery stock list. The details are given below for your information.', tone: 'info', badge: 'Stock update', lines, linkPath: `/admin/items/${item.itemId}`, linkText: 'Open item' };
   await queueMail(t, null, a.action, to, c);
 }
 
@@ -36,7 +36,7 @@ export async function notifyBulkUpload(t: Transaction, by: number, a: { rows: nu
   const [actor, to] = await Promise.all([EmployeeMaster.findByPk(by, { transaction: t }), adminRecipients(t)]);
   if (!to.length) return;
   await queueMail(t, null, 'BULK_UPLOAD', to, {
-    subject: '[Stationery] Bulk upload imported', heading: 'Bulk upload imported', intro: 'An Excel upload was imported into the stationery stock list.',
+    subject: '[Stationery] Bulk upload imported', heading: 'Bulk upload imported', intro: 'An Excel upload has been imported into the stationery stock list. The details are given below for your information.', tone: 'info', badge: 'Bulk upload',
     lines: [{ label: 'Done by', value: `${actor?.name ?? by} (${by})` }, { label: 'Rows imported', value: String(a.rows) }, { label: 'New items', value: String(a.newItems) }, { label: 'Remarks', value: a.remarks }],
     linkPath: '/admin/items', linkText: 'Open items',
   });
@@ -57,7 +57,7 @@ export async function notifyLowStock(t: Transaction, changes: { itemId: number; 
   const units = new Map((await UnitMaster.findAll({ transaction: t })).map((u) => [u.unitId, u.unitCode]));
   await queueMail(t, null, 'LOW_STOCK', to, {
     subject: `[Stationery] Low stock: ${low.map((i) => i.itemCode).slice(0, 3).join(', ')}${low.length > 3 ? ' ...' : ''}`,
-    heading: 'Low stock alert', intro: 'These items are now at or below their reorder level. Please arrange new stock.',
+    heading: 'Low stock alert', intro: 'The items listed below have reached or fallen below their reorder level. You are requested to kindly arrange fresh stock.', tone: 'pending', badge: 'Low stock',
     table: { head: ['Item', 'In stock', 'Reorder level'], rows: low.map((i) => [`${i.itemCode} - ${i.itemName}`, `${i.availableQty} ${units.get(i.unitId) ?? ''}`.trim(), String(i.reorderLevel)]) },
     linkPath: '/admin/items?status=low', linkText: 'Open low-stock items',
   });

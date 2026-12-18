@@ -31,7 +31,7 @@ export async function sendReminders(): Promise<{ approverReminders: number; admi
       const requester = await EmployeeMaster.findByPk(r.requesterEmpNo, { transaction: t });
       const days = Math.max(1, Math.floor((Date.now() - r.updatedAt.getTime()) / DAY));
       await queueMail(t, r.requestId, 'REMINDER', await recipientsFor(who, t), {
-        subject: `[Stationery] Reminder: approval pending - ${r.requestNo}`, heading: 'Approval reminder', intro: `This request has been waiting for your approval for ${days} day(s).`,
+        subject: `[Stationery] Reminder: approval pending - ${r.requestNo}`, heading: 'Reminder: request pending your approval', intro: `This is a gentle reminder that the request below has been pending your approval for ${days} day(s). You are requested to kindly take action on it at the earliest.`, tone: 'pending', badge: 'Reminder', progress: { stage: 2 },
         lines: [{ label: 'Request no.', value: r.requestNo }, { label: 'Requested by', value: `${requester?.name ?? r.requesterEmpNo} (${r.requesterEmpNo})` }],
         linkPath: `/requests/${r.requestId}`, linkText: 'Review request',
       });
@@ -44,7 +44,7 @@ export async function sendReminders(): Promise<{ approverReminders: number; admi
       const to = await adminRecipients(t);
       if (to.length) {
         await queueMail(t, null, 'REMINDER', to, {
-          subject: `[Stationery] Reminder: ${waitingAdmin.length} request(s) waiting to be issued`, heading: 'Requests waiting to be issued', intro: `These requests have been waiting for ${REMINDER_AFTER_DAYS()} day(s) or more.`,
+          subject: `[Stationery] Reminder: ${waitingAdmin.length} request(s) waiting to be issued`, heading: 'Requests pending for issue', intro: `The requests listed below have been pending with the Stationery Admin for ${REMINDER_AFTER_DAYS()} day(s) or more. You are requested to kindly review and issue them at the earliest.`, tone: 'pending', badge: 'Reminder',
           table: { head: ['Request no.', 'Status', 'Waiting since'], rows: waitingAdmin.slice(0, 50).map((r) => [r.requestNo, STATUS_TEXT[r.status] ?? r.status, r.updatedAt.toISOString().slice(0, 10)]) },
           linkPath: '/admin/issue', linkText: 'Open issue queue',
         });

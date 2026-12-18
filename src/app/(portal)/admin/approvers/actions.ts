@@ -32,8 +32,8 @@ export async function addDeptApprover(deptCdUnique: string, empNo: number, remar
       if (existing) await existing.update({ isActive: 1, remarks, addedBy: admin.empNo, addedAt: new Date(), removedBy: null, removedAt: null }, { transaction: t });
       else await DeptApprover.create({ deptCdUnique: dept, empNo: emp.empNo, remarks, addedBy: admin.empNo, removedBy: null, removedAt: null }, { transaction: t });
       await queueMail(t, null, 'APPROVER_ADDED', await recipientsFor([emp.empNo], t), {
-        subject: '[Stationery] You are now an HOD approver', heading: 'You have been named an approver',
-        intro: 'The stationery admin has named you as an HOD approver for a department. Requesters from that department can now select you as their approver. Your own requests go straight to the stationery admin.',
+        subject: '[Stationery] Nominated as HOD approver', heading: 'You have been nominated as an HOD approver',
+        intro: 'The Stationery Admin has nominated you as an HOD approver for the department mentioned below. Requesters of this department can now select you for approval of their requests. Your own requests will go directly to the Stationery Admin.', tone: 'info', badge: 'Approver role',
         lines: [{ label: 'Department', value: emp.dept ?? dept }, { label: 'Remarks', value: remarks }], linkPath: '/approvals', linkText: 'Open approvals',
       });
     });
@@ -53,8 +53,8 @@ export async function removeDeptApprover(approverId: number, remarksIn: string):
       if (!row || row.isActive !== 1) throw new UserError('Approver not found.');
       await row.update({ isActive: 0, removedBy: admin.empNo, removedAt: new Date(), remarks: `${row.remarks} | Removed: ${remarks}`.slice(0, 500) }, { transaction: t });
       await queueMail(t, null, 'APPROVER_REMOVED', await recipientsFor([row.empNo], t), {
-        subject: '[Stationery] You are no longer an HOD approver', heading: 'Approver role removed',
-        intro: 'The stationery admin has removed you as a named HOD approver for a department. Requests already assigned to you stay with you.',
+        subject: '[Stationery] HOD approver nomination withdrawn', heading: 'Your HOD approver nomination has been withdrawn',
+        intro: 'The Stationery Admin has withdrawn your nomination as a named HOD approver. Requests that are already assigned to you will remain with you for action.', tone: 'neutral', badge: 'Approver role',
         lines: [{ label: 'Remarks', value: remarks }],
       });
     });
