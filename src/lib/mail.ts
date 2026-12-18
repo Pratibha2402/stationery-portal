@@ -39,33 +39,33 @@ function progressHtml(p: MailProgress): string {
     const fg = done || current ? '#ffffff' : '#8793AA';
     const mark = skipped ? '&ndash;' : done ? '&#10003;' : String(n);
     const color = current ? '#C2500F' : done ? '#0B2A5B' : '#8793AA';
-    const sub = skipped ? '<div style="font-size:10px;color:#8793AA">Not required</div>' : '';
-    return `<td align="center" width="25%" style="padding:0 2px"><div style="width:28px;height:28px;margin:0 auto;border-radius:14px;background:${bg};color:${fg};font-size:13px;line-height:28px;text-align:center;font-weight:700">${mark}</div><div style="font-size:11px;margin-top:5px;color:${color};${current ? 'font-weight:700' : ''}">${label}</div>${sub}</td>`;
+    const sub = skipped ? '<div style="font-size:12px;color:#8793AA">Not required</div>' : '';
+    return `<td align="center" width="25%" style="padding:0 2px"><div style="width:36px;height:36px;margin:0 auto;border-radius:18px;background:${bg};color:${fg};font-size:15px;line-height:36px;text-align:center;font-weight:700">${mark}</div><div style="font-size:13px;margin-top:8px;color:${color};${current ? 'font-weight:700' : ''}">${label}</div>${sub}</td>`;
   }).join('');
-  return `<tr><td style="padding:6px 28px 4px"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>${cells}</tr></table></td></tr>`;
+  return `<tr><td style="padding:22px 40px 4px"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>${cells}</tr></table></td></tr>`;
 }
 
 export function renderHtml(toName: string, c: MailContent): string {
   const base = config.appBaseUrl();
   const link = c.linkPath && base ? `${base}${c.linkPath}` : null;
   const tone = TONES[c.tone ?? 'info'];
-  const lines = (c.lines ?? []).map((l) => `<tr><td valign="top" style="padding:3px 16px 3px 0;color:#4A5A78;font-size:13px;white-space:nowrap">${esc(l.label)}</td><td valign="top" style="padding:3px 0;font-size:13px"><b>${esc(l.value)}</b></td></tr>`).join('');
+  const lines = (c.lines ?? []).map((l) => `<tr><td valign="top" style="padding:5px 24px 5px 0;color:#4A5A78;font-size:15px;white-space:nowrap">${esc(l.label)}</td><td valign="top" style="padding:5px 0;font-size:15px"><b>${esc(l.value)}</b></td></tr>`).join('');
   const table = c.table
-    ? `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #E1E6EF;border-collapse:separate;font-size:13px"><tr>${c.table.head.map((h) => `<th align="left" style="background:#F6F8FC;border-bottom:1px solid #E1E6EF;padding:8px 12px;color:#0B2A5B;font-size:12px">${esc(h)}</th>`).join('')}</tr>${c.table.rows.map((r, ri) => `<tr>${r.map((x) => `<td style="border-bottom:${ri === c.table!.rows.length - 1 ? '0' : '1px solid #EEF1F6'};padding:8px 12px">${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`
+    ? `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #DDE3EE;border-collapse:separate;font-size:15px"><tr>${c.table.head.map((h) => `<th align="left" style="background:#F1F4FA;border-bottom:1px solid #DDE3EE;padding:12px 16px;color:#0B2A5B;font-size:13px;letter-spacing:.3px">${esc(h)}</th>`).join('')}</tr>${c.table.rows.map((r, ri) => `<tr>${r.map((x) => `<td style="border-bottom:${ri === c.table!.rows.length - 1 ? '0' : '1px solid #EEF1F6'};padding:12px 16px">${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`
     : '';
-  const banner = `<tr><td style="background:${tone.bg};border-top:1px solid ${tone.line};border-bottom:1px solid ${tone.line};padding:22px 28px"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td valign="middle" width="46"><div style="width:40px;height:40px;border-radius:20px;background:${tone.accent};color:#ffffff;font-size:20px;font-weight:700;line-height:40px;text-align:center">${tone.icon}</div></td><td valign="middle" style="padding-left:14px">${c.badge ? `<div style="font-size:12px;font-weight:700;letter-spacing:1px;color:${tone.accent}">${esc(c.badge.toUpperCase())}</div>` : ''}<div style="font-size:20px;font-weight:700;color:${tone.text};line-height:1.3">${esc(c.heading)}</div></td></tr></table></td></tr>`;
-  return `<!doctype html><html><body style="margin:0;padding:24px 0;background:#EEF1F6;font-family:Segoe UI,Arial,sans-serif;color:#14213D">
-<table align="center" width="620" cellpadding="0" cellspacing="0" role="presentation" style="width:620px;max-width:100%;background:#ffffff;border-radius:8px">
-<tr><td style="background:#0B2A5B;border-radius:8px 8px 0 0;padding:18px 28px;color:#ffffff;font-size:18px;font-weight:600;letter-spacing:.3px">Stationery Portal</td></tr>
-<tr><td style="height:4px;line-height:4px;font-size:0;background:#F26B21">&nbsp;</td></tr>
+  const banner = `<tr><td style="background:${tone.bg};border-bottom:1px solid ${tone.line};padding:30px 40px"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td valign="middle" width="56"><div style="width:48px;height:48px;border-radius:24px;background:${tone.accent};color:#ffffff;font-size:24px;font-weight:700;line-height:48px;text-align:center">${tone.icon}</div></td><td valign="middle" style="padding-left:16px">${c.badge ? `<div style="font-size:13px;font-weight:700;letter-spacing:1.2px;color:${tone.accent}">${esc(c.badge.toUpperCase())}</div>` : ''}<div style="font-size:24px;font-weight:700;color:${tone.text};line-height:1.3">${esc(c.heading)}</div></td></tr></table></td></tr>`;
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#ffffff;font-family:Segoe UI,Arial,sans-serif;color:#14213D">
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;background:#ffffff">
+<tr><td style="background:#0B2A5B;padding:24px 40px;color:#ffffff;font-size:22px;font-weight:600;letter-spacing:.3px">Stationery Portal</td></tr>
+<tr><td style="height:5px;line-height:5px;font-size:0;background:#F26B21">&nbsp;</td></tr>
 ${banner}
-<tr><td style="padding:22px 28px 4px;font-size:14px;line-height:1.6">Dear ${esc(toName)},<br><span style="display:block;margin-top:8px">${esc(c.intro)}</span></td></tr>
+<tr><td style="padding:32px 40px 6px;font-size:16px;line-height:1.7">Dear ${esc(toName)},<br><span style="display:block;margin-top:12px">${esc(c.intro)}</span></td></tr>
 ${c.progress ? progressHtml(c.progress) : ''}
-${lines ? `<tr><td style="padding:14px 28px 4px"><table cellpadding="0" cellspacing="0" role="presentation">${lines}</table></td></tr>` : ''}
-${table ? `<tr><td style="padding:12px 28px 4px">${table}</td></tr>` : ''}
-${link ? `<tr><td style="padding:20px 28px 6px"><a href="${esc(link)}" style="display:inline-block;background:#F26B21;color:#ffffff;padding:11px 24px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none">${esc(c.linkText ?? 'Open in portal')}</a></td></tr>` : ''}
-<tr><td style="padding:20px 28px 22px;font-size:13px;line-height:1.6">Regards,<br><b>Stationery Portal</b></td></tr>
-<tr><td style="padding:14px 28px;background:#0B2A5B;border-radius:0 0 8px 8px;color:#9FB0CF;font-size:12px">${esc(c.footer ?? 'This is an automated message from the Stationery Portal. Please do not reply to it.')}</td></tr>
+${lines ? `<tr><td style="padding:22px 40px 6px"><table cellpadding="0" cellspacing="0" role="presentation">${lines}</table></td></tr>` : ''}
+${table ? `<tr><td style="padding:18px 40px 6px">${table}</td></tr>` : ''}
+${link ? `<tr><td style="padding:28px 40px 8px"><a href="${esc(link)}" style="display:inline-block;background:#F26B21;color:#ffffff;padding:14px 32px;border-radius:6px;font-size:16px;font-weight:600;text-decoration:none">${esc(c.linkText ?? 'Open in portal')}</a></td></tr>` : ''}
+<tr><td style="padding:30px 40px 32px;font-size:15px;line-height:1.7">Regards,<br><b>Stationery Portal</b></td></tr>
+<tr><td style="padding:20px 40px;background:#0B2A5B;color:#B8C4DC;font-size:13px">${esc(c.footer ?? 'This is an automated message from the Stationery Portal. Please do not reply to it.')}</td></tr>
 </table></body></html>`;
 }
 

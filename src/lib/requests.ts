@@ -212,7 +212,7 @@ export async function cancelRequest(actor: { empNo: number; isAdmin: boolean }, 
       await queueMail(t, requestId, 'CANCELLED', await toMe(req.requesterEmpNo, t), content(c, 'Request cancelled', 'Your request has been cancelled', 'Your stationery request has been cancelled and is now closed.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
       if (from === 'PENDING_HOD') {
         const pool = (await approversOf(requestId, t)).filter((a) => a.active).map((a) => a.empNo);
-        await queueMail(t, requestId, 'CANCELLED', await recipientsFor(pool, t), content(c, 'Request cancelled', 'A request pending your approval has been cancelled', 'The request below, which was pending your approval, has been cancelled by the requester. No further action is required from you.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
+        await queueMail(t, requestId, 'CANCELLED', await recipientsFor(pool, t), content(c, 'Request cancelled', 'A request pending your approval has been cancelled', 'The request below, which was pending your approval, has been cancelled. No further action is required from you.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
       } else {
         await queueMail(t, requestId, 'CANCELLED', await adminRecipients(t), content(c, 'Request cancelled', 'A request pending with the Stationery Admin has been cancelled', 'The request below has been cancelled. No further action is required.', extra, 'View request', { tone: 'neutral', badge: 'Cancelled' }));
       }
